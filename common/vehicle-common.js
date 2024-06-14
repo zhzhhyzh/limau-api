@@ -1,0 +1,384 @@
+const db = require("../models");
+const _ = require("lodash");
+const { v4: uuidv4 } = require("uuid");
+
+// Model
+const psmbrveh = db.psmbrveh;
+
+// Constant
+const constant = require("../constant/generalConfig");
+const telematicConfig = require("../constant/telematicConfig");
+const i2goConfig = require("../constant/i2goConfig");
+
+// Common
+const common = require("../common/common");
+
+async function getVehicle_field(attributes, fieldName, description_ind) {
+  return new Promise((resolve, reject) => {
+    let found = false;
+    let found_value = "";
+
+    for (var i = 0; i < attributes.length; i++) {
+      let attr = attributes[i];
+      if (attr.key == fieldName) {
+        found = true;
+        found_value = description_ind ? attr.key : attr.value;
+      }
+      if (found) break;
+    }
+    return resolve(found_value);
+  })
+}
+
+async function deactivate_tag(maindriver_id, member_id) { // Damoov ID
+  return new Promise(async (resolve, reject) => {
+    let deactivate_url = telematicConfig.tm_base_URL4 + "" + telematicConfig.tm_deactivate_tag;
+    await common.postAPI(deactivate_url, {}, {
+      accept: 'application/json',
+      DeviceToken: maindriver_id
+    }, member_id, "C").then(() => {
+      return resolve(true);
+    }).catch(err => {
+      console.log("Failed to Deactivate Previous Main Driver Tag", err);
+      return resolve(false);
+    });
+  })
+}
+
+async function activate_tag(maindriver_id, policy_number, member_id) { // Damoov ID
+  return new Promise(async (resolve, reject) => {
+    let activate_url = telematicConfig.tm_base_URL4 + "" + telematicConfig.tm_activate_tag;
+    let activate_body = { "Tag": policy_number, "Type": "UserApp" };
+
+    await common.postAPI(activate_url, activate_body, {
+      accept: 'application/json',
+      DeviceToken: maindriver_id
+    }, member_id, "C").then(() => {
+      return resolve(true);
+    }).catch(err => {
+      console.log("Failed to Deactivate Previous Main Driver Tag", err);
+      return resolve(false);
+    });
+  })
+}
+
+function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind, order_ind, member_id) {
+  return new Promise(async (resolve, reject) => {
+    // Get Policy Version
+    let get_version_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+    get_version_url = get_version_url.replace("{{versionID}}", version_id);
+    if (!policy_ind) get_version_url = get_version_url.replace("?expand=policy", "");
+
+    let policy_information = {};
+    let version = await common.getAPI(get_version_url, {}, i2go_token, member_id, "C", true).catch(err => {
+      return "";
+    });
+    if (version && !_.isEmpty(version)) {
+      policy_information.version = version;
+
+      if (policy_ind) policy_information.policy = version.policy;
+
+      if (vehicle_ind) {
+        let get_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_detail.url;
+        get_vehicle_url = get_vehicle_url.replace("{{vehicle}}", version.items[0].id);
+
+        let vehicle = await common.getAPI(get_vehicle_url, {}, i2go_token, member_id, "C", true).catch(err => {
+          return "";
+        });
+        if (vehicle && !_.isEmpty(vehicle)) policy_information.vehicle = vehicle;
+      }
+
+      if (order_ind) {
+        let get_order_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+        get_order_url = get_order_url.replace("{{incompleteOrderID}}/?expand=items,policy", version.incompleteOrder.id);
+
+        let order = await common.getAPI(get_order_url, {}, i2go_token, member_id, "C", true).catch(err => {
+          return "";
+        });
+        if (order && !_.isEmpty(order)) policy_information.order = order;
+      }
+
+      return resolve(policy_information);
+    } else return resolve("");
+
+  })
+}
+
+function get_quotation_information(i2go_token, order_id, member_id) {
+  return new Promise(async (resolve, reject) => {
+    // Get Policy Version by Quotation
+    let quotation_url =
+      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
+    let quotation = await common
+      .getAPI(quotation_url, {}, i2go_token, member_id, "C", true)
+      .catch((err) => {
+        console.log(
+          "Get Quotation Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return "";
+      });
+
+    return resolve(quotation);
+  })
+}
+
+function get_bp_information(i2go_token, partner_id, member_id) {
+  return new Promise(async (resolve, reject) => {
+    let get_bp_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_detail_specific.url;
+    get_bp_url = get_bp_url.replace("{{partnerID}}", partner_id);
+    let bp = await common.getAPI(get_bp_url, {}, i2go_token, member_id, "C", true).catch(err => {
+      return "";
+    });
+    if (!bp) return resolve("");
+    else return resolve(bp.fullName)
+  })
+}
+
+function get_vehicle_tag(damoov_token, member_id) {
+  return new Promise(async (resolve, reject) => {
+    let get_tag_url = telematicConfig.tm_base_URL4 + "" + telematicConfig.tm_get_tag;
+
+    await common.getAPI(get_tag_url, {}, {
+      accept: 'application/json',
+      DeviceToken: damoov_token
+    }, member_id, "C", true).then((resp) => {
+      let tag_number = resp.Tags && resp.Tags.length > 0 ? resp.Tags[0].Tag : "";
+      return resolve(tag_number);
+    }).catch(err => {
+      console.log("Failed to Deactivate Previous Main Driver Tag", err);
+      return resolve(false);
+    });
+  })
+}
+
+function create_vehicle_object(vehicle_i2go, holder_id, member_id, order_id, headers_i2go, vehicle_app_name) {
+  return new Promise(async (resolve, reject) => {
+    let veh_chassis = await getVehicle_field(vehicle_i2go.attributes, "chassis_number");
+    let veh_no = await getVehicle_field(vehicle_i2go.attributes, "vehicle_registration_number");
+    let veh_make = await getVehicle_field(vehicle_i2go.attributes, "make");
+    let veh_model = await getVehicle_field(vehicle_i2go.attributes, "model");
+    let veh_year = await getVehicle_field(vehicle_i2go.attributes, "year_of_manufacture");
+    let veh_variant = await getVehicle_field(vehicle_i2go.attributes, "variant");
+    let veh_nvic = await getVehicle_field(vehicle_i2go.attributes, "ism_nvic");
+
+    // Get Vehicle Style
+    let veh_style = "";
+    let vehicle_style = await retrieve_vehicle_info(veh_nvic, headers_i2go, member_id).catch(err => { return ""; });
+    if (vehicle_style && !_.isEmpty(vehicle_style.veh_style)) veh_style = vehicle_style.veh_style;
+    let vehicle_nickname = member_id + '-' + veh_make + '-' + veh_model + '-' + veh_year;
+
+    let app_vehicle = vehicle_app_name && !_.isEmpty(vehicle_app_name) ? vehicle_app_name : uuidv4();
+    await psmbrveh.create({
+      psvehnme: app_vehicle,
+      psownuid: holder_id,
+      psmbriid: order_id,
+      psmbruid: member_id,
+      pspsruid: member_id,
+      psmbrvid: vehicle_i2go.self.id,
+      psvehchs: veh_chassis,
+      psvehcpl: veh_no && !_.isEmpty(veh_no) ? veh_no : "NA",
+      psvehfav: "N",
+      psvehact: "Y",
+      psvehbtp: veh_style,
+      psvehclr: "BLK",
+      psvehnnm: vehicle_nickname,
+      psvehmke: veh_make,
+      psvehmdl: veh_model,
+      psvehvar: veh_variant,
+      psvehyer: veh_year,
+      psvehnvc: veh_nvic
+    }).then(async (resp) => {
+      let created = resp.get({ plain: true });
+
+      if (!vehicle_app_name || _.isEmpty(vehicle_app_name)) {
+
+        // Format Patch I2go Vehicle
+        vehicle_i2go.attributes = await updVehicle_field(vehicle_i2go.attributes, "app_vehicle", "Application Vehicle ID", app_vehicle, app_vehicle);
+
+        // Format Patch Vehicle Path
+        let patch_vehicle_path =
+          i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+        patch_vehicle_path = patch_vehicle_path.replace(
+          "{{vehicle}}",
+          vehicle_i2go.self.id
+        );
+
+        // Patch I2go Vehicle
+        await common
+          .postAPI(
+            patch_vehicle_path,
+            { attributes: vehicle_i2go.attributes },
+            headers_i2go,
+            member_id,
+            "C",
+            "A"
+          )
+          .catch((err) => {
+            console.log(
+              "Patch Vehicle Error",
+              err && err.response
+                ? err.response.data
+                  ? err.response.data
+                  : err.response
+                : err
+            );
+          });
+      }
+
+      return resolve(created);
+    }).catch(err => {
+      console.log("Create Vehicle Error (psmbrveh)", err);
+      return reject(err);
+    });
+  })
+}
+
+function get_quotation_pricing(i2go_token, order_id, member_id) {
+  return new Promise(async (resolve, reject) => {
+    let get_pricing_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_quotation_price.url;
+    get_pricing_url = get_pricing_url.replace("{{incompleteOrderID}}", order_id);
+
+    let pricing = await common
+      .getAPI(get_pricing_url, {}, i2go_token, member_id, "C", true)
+      .catch((err) => {
+        return "";
+      });
+
+    return resolve(pricing);
+  })
+}
+
+function get_upcoming_payment(i2go_token, order_id) {
+  
+}
+
+// Internal Function
+async function retrieve_vehicle_info(nvic, headers_i2go, member_id) {
+  return new Promise(async (resolve, reject) => {
+    let newVehicle = {};
+    // Get Vehicle CC
+    let get_details_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_style.url;
+    get_details_url = get_details_url.replace("{{nvic}}", nvic);
+    let veh_data = await common.getAPI(get_details_url, {}, headers_i2go, member_id, "C").catch(err => {
+      console.log("Get Vehicle CC Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+      error_msg = err && err.response ? err.response.data ? err.response.data : err.response : err;
+      return "";
+    });
+
+    if (!veh_data || _.isEmpty(veh_data)) {
+      //err_ind = true;
+      return reject("NORECORDFOUND");
+      // errors.veh_nvic = "INVALIDDATAVALUE"
+    } else {
+      newVehicle.veh_cc = veh_data[0].extraData.cc;
+      newVehicle.veh_body_type = veh_data[0].extraData.bodyTypeGroup;
+      newVehicle.veh_style = veh_data[0].extraData.style;
+      newVehicle.veh_style = await body_mapping(newVehicle.veh_style);
+      newVehicle.seat_capacity = veh_data[0].extraData.seat;
+    }
+
+    return resolve(newVehicle)
+  })
+}
+
+async function body_mapping(type) {
+  return new Promise((resolve, reject) => {
+    let body_type = "";
+    switch (type) {
+      case "2D HATCHBACK":
+      case "3D HATCHBACK":
+      case "4D HATCHBACK":
+        body_type = "HTB";
+        break;
+      case "4D SEDAN":
+        body_type = "SDN";
+        break;
+      case "2D WAGON":
+      case "4D WAGON":
+      case "5D WAGON":
+      case "2D SOFTTOP":
+      case "4D SOFTTOP":
+        body_type = "WGN";
+        break;
+      case "2D COUPE":
+      case "4D COUPE":
+        body_type = "CPE";
+        break;
+      case "4D VAN":
+      case "3D WINDOW VAN":
+      case "LUTON VAN":
+      case "BOX VAN":
+      case "PANEL VAN":
+      case "SEMI PANEL VAN":
+      case "WINDOW VAN":
+      case "3D VAN":
+      case "VAN":
+        body_type = "VAN";
+        break;
+      case "2D CABRIOLET":
+      case "2D CONVERTIBLE":
+      case "2D ROADSTER":
+        body_type = "CBR";
+        break;
+      case "C/CHAS":
+      case "STEEL TIPPER":
+      case "STEEL WITH ALUMINIUM ROOF":
+      case "ALUMINIUM WITH ALUMINIUM ROOF":
+      case "WOOD TRAY":
+      case "STEEL TRAY":
+        body_type = "CHS";
+        break;
+      default:
+        break;
+    }
+    return resolve(body_type);
+  });
+}
+
+async function updVehicle_field(
+  veh_attr,
+  field,
+  display_field,
+  value,
+  display_value
+) {
+  return new Promise((resolve, reject) => {
+    let found = false;
+    for (var i = 0; i < veh_attr.length; i++) {
+      let attr = veh_attr[i];
+      if (attr.key.trim() == field) {
+        found = true;
+        attr.value = value;
+        attr.value_display = display_value;
+      }
+      if (found) break;
+    }
+    if (!found) {
+      veh_attr.push({
+        key: field,
+        key_display: display_field,
+        value: value,
+        value_display: display_value,
+      });
+    }
+    return resolve(veh_attr);
+  });
+}
+
+module.exports = {
+  getVehicle_field,
+  deactivate_tag,
+  activate_tag,
+  get_policy_information,
+  get_quotation_information,
+  get_bp_information,
+  get_vehicle_tag,
+  create_vehicle_object,
+  get_quotation_pricing
+};

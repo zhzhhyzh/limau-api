@@ -1,0 +1,22 @@
+{
+  "development": {
+    "database": "limaudev",
+    "host": "localhost",
+    "dialect": "mysql"
+  },
+  "local": {
+    "database": "limaudev",
+    "host": "127.0.0.1",
+    "dialect": "mysql"
+  },
+  "uat": {
+    "database": "limauuat",
+    "host": "127.0.0.1",
+    "dialect": "mysql"
+  },
+  "production": {
+    "database": "limaulive",
+    "host": "127.0.0.1",
+    "dialect": "mysql"
+  }
+}

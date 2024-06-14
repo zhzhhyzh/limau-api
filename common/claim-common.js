@@ -1,0 +1,137 @@
+const db = require("../models/index.js");
+const { v4: uuidv4 } = require("uuid");
+const common = require("./common.js");
+const _ = require("lodash");
+
+// Model
+const psmbrprf = db.psmbrprf;
+const Op = db.Sequelize.Op;
+
+// Constant
+// const constant = require("../constant/generalConfig");
+const i2goConfig = require("../constant/i2goConfig");
+
+function checkClaim(member_id, policyVersionId, headers_i2go) {
+  return new Promise(async (resolve, reject) => {
+    if (_.isEmpty(policyVersionId)) return reject('POLICYVERSIONIDISREQUIRED');
+
+    // let member = await psmbrprf.findOne({
+    //   where: {
+    //     psmbruid: member_id,
+    //   },
+    //   raw: true,
+    // });
+    // if (!member) return reject('MEMBERNOTFOUND');
+
+    // const headers_i2go = {
+    //   "Content-Type": "application/json",
+    //   Authorization: "i2go-id " + member.psmbrptk,
+    // };
+
+    let get_claim_url =
+      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_claim_with_policyversionid.url;
+    get_claim_url = get_claim_url.replace("{{policyversionid}}", policyVersionId);
+
+    let claimInfo = await common
+      .getAPI(get_claim_url, {}, headers_i2go, member_id, "C", true)
+      .catch((err) => {
+        console.log(
+          "Get Claim Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return reject('I2GOCLAIMERROR');
+      });
+    if (!claimInfo || _.isEmpty(claimInfo) || claimInfo.length == 0)
+      return resolve(false);
+    else {
+      let claimHistoryArr = claimInfo[0].extraData.statusHistory;
+      let completeArr = [];
+      if (claimHistoryArr.length > 0) {
+        for (var i = 0; i < claimHistoryArr.length; i++) {
+          let claimArrObj = claimHistoryArr[i];
+
+          if (claimArrObj.status == "Incoming") {
+            completeArr.push({
+              status: claimArrObj.status,
+              code: "submitted",
+              date: claimArrObj.updatedAt
+            })
+          } else if (claimArrObj.status == "In Progress") {
+            completeArr.push({
+              status: claimArrObj.status,
+              code: "processing",
+              date: claimArrObj.updatedAt
+            })
+          } else if (claimArrObj.status == "Approved") {
+            completeArr.push({
+              status: claimArrObj.status,
+              code: "approved",
+              date: claimArrObj.updatedAt
+            })
+          } else if (claimArrObj.status == "Closed") {
+            completeArr.push({
+              status: claimArrObj.status,
+              code: "closed",
+              date: claimArrObj.updatedAt
+            })
+          } else if (claimArrObj.status == "Re-open") {
+            completeArr.push({
+              status: "Re-open",
+              code: "reopened",
+              date: claimArrObj.updatedAt
+            })
+          }
+        }
+      } else {
+        completeArr = [{
+          status: "Incoming",
+          code: "submitted",
+          date: ""
+        }, {
+          status: "In Progress",
+          code: "processing",
+          date: ""
+        }, {
+          status: "Decision",
+          code: "decision",
+          date: ""
+        }];
+      }
+
+      if (completeArr.length = 1) {
+        completeArr.push({
+          status: "In Progress",
+          code: "processing",
+          date: ""
+        });
+        completeArr.push({
+          status: "Decision",
+          code: "decision",
+          date: ""
+        });
+      } else if (completeArr.length = 2) {
+        completeArr.push({
+          status: "Decision",
+          code: "decision",
+          date: ""
+        });
+      }
+
+      return resolve({
+        claimNumber: claimInfo[0].number,
+        claimStatus: claimInfo[0].status,
+        incidentDate: claimInfo[0].incidentDate,
+        incidentType: claimInfo[0].extraData.claimType,
+        claimStatusHistory: completeArr
+      });
+    }
+  });
+}
+
+module.exports = {
+  checkClaim,
+};
