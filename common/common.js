@@ -4118,6 +4118,94 @@ async function filterByNotificationPermission(toSend, notCat) {
     return resolve(toSendByRecipients);
   });
 }
+function countDigits(number) {
+  return number.toString().length;
+}
+
+
+async function checkDigit(branchNo, runningNo) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      let branchNum = countDigits(branchNo);
+      let runNum = countDigits(runningNo);
+      let branchArr = [];
+      let runArr = [];
+      let numArr = []; // Used to store the default 121212...
+      let numCount = 0;
+      let branchMul = 10;
+
+      for (let i = 0; i < branchNum; i++) {
+        if (i === 0) {
+          branchArr.push(branchNo % branchMul);
+        } else {
+          let branchTemp = Math.floor(branchNo / branchMul);
+          branchArr.unshift(branchTemp % 10);
+          branchMul *= 10;
+        }
+        numCount++;
+      }
+
+      let runMul = 10;
+      for (let i = 0; i < runNum; i++) {
+        if (i === 0) {
+          runArr.push(runningNo % runMul);
+        } else {
+          let runTemp = Math.floor(runningNo / runMul);
+          runArr.unshift(runTemp % 10);
+          runMul *= 10;
+        }
+        numCount++;
+      }
+
+      for (let i = 0; i < numCount; i++) {
+        if (i % 2 === 0) {
+          numArr.push(1);
+        } else {
+          numArr.push(2);
+        }
+      }
+
+      let finalNum = [];
+
+      // Calculate the finalNum array by multiplying branchArr and runArr with numArr
+      for (let i = 0; i < (branchNum + runNum); i++) {
+        if (i < branchNum) {
+          let finalTemp = branchArr[i] * numArr[i];
+          finalNum.push(finalTemp);
+        } else {
+          let finalTemp = runArr[i - branchNum] * numArr[i];
+          finalNum.push(finalTemp);
+        }
+      }
+
+      let finalTotal = 0;
+
+      // Sum all elements in finalNum to get finalTotal
+      for (let i = 0; i < finalNum.length; i++) {
+        finalTotal += finalNum[i];
+      }
+
+      // Step 2: Calculate quotient
+      let quotient = Math.floor(finalTotal / 10);
+
+      // Step 3: Calculate step3
+      let step3 = quotient * 10 + 10;
+
+      // Step 4: Calculate step4
+      let step4 = step3 - finalTotal;
+
+      if (step4 === 10) {
+        resolve(0);
+      } else {
+        resolve(step4);
+      }
+    } catch (error) {
+      // Reject the promise if an error occurs
+      reject(error);
+    }
+  });
+}
+
 
 module.exports = {
   retrieveGenCodes,
@@ -4186,5 +4274,6 @@ module.exports = {
   extractFilesFromZip,
   csvParse,
   getTemplateInformation,
-  filterByNotificationPermission
+  filterByNotificationPermission,
+  checkDigit,
 };
