@@ -809,7 +809,7 @@ exports.listReward = async (req, res) => {
     option.prrpttyp = req.query.prrpttyp;
   else {
     option.prrpttyp = {
-      [Op.or]: ["RWD0001", "RWD0002", "MBR", "TRX"],
+      [Op.or]: ["RWD0001", "RWD0002", "MBR", "TRX","UC","SC","DC"],
     };
   }
 
