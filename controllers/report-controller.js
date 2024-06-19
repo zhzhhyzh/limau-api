@@ -1110,9 +1110,9 @@ exports.generateRewardReport = async (req, res) => {
 
             if (product && product.psprdcid) {
               obj.cashableEndBal =
-                product.psprdcid === "Y" ? account.psrwacbl : "0.00";
+                product.psprdcid === "Y" ? transaction.pstrxerb : "0.00";
               obj.nonCashableEndBal =
-                product.psprdcid === "N" ? account.psrwacbl : "0.00";
+                product.psprdcid === "N" ? transaction.pstrxerb : "0.00";
             }
           }
 
