@@ -1031,8 +1031,8 @@ exports.generateRewardReport = async (req, res) => {
 
       rows.push({
         psrwaprddsc: "Total Reward",
-        psrwacbc: totalCashable,
-        psrwacbn: totalNonCashable,
+        cashableEndBal: totalCashable,
+        nonCashableEndBal: totalNonCashable,
       });
       rows.push({});
     }
