@@ -3,7 +3,7 @@
 module.exports = (sequelize, Sequelize) => {
   const prwrkusr = sequelize.define("prwrkusr", {
     prwrkusr: {
-      type: Sequelize.STRING(25),
+      type: Sequelize.STRING(255),
       defaultValue: ''
       // Workgroup User
     },
