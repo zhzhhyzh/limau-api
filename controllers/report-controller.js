@@ -1076,7 +1076,12 @@ exports.generateRewardReport = async (req, res) => {
               where: { psrwpsts: "A", psrwpoid: account.psrwpoid },
               raw: true,
             });
-            obj.createdAt = await common.formatDate(policy.createdAt, "-");
+            if(policy.createdAt){
+              obj.createdAt = await formatDateTime(policy.createdAt);
+              obj.createdAt = obj.createdAt.replace("/","-")
+            }
+            else obj.createdAt = ''
+          
             if (policy && policy.psrwhoid) {
               let policyHolder = await psrwdmbr.findOne({
                 where: { psrwmuid: policy.psrwhoid },
@@ -1119,12 +1124,20 @@ exports.generateRewardReport = async (req, res) => {
             }
           }
 
-          obj.pstrxdat = transaction.pstrxdat;
+          if(obj.pstrxdat){
+            obj.pstrxdat = await formatDateTime(obj.pstrxdat);
+            obj.pstrxdat = obj.pstrxdat.replace("/","-")
+          }
+          else obj.pstrxdat = ''
+        
           obj.pstrxurb = transaction.pstrxurb;
 
           obj.pstrxstd = await common.formatDate(transaction.pstrxstd, "-");
-          obj.pstrxexp = await common.formatDate(transaction.pstrxexp, "-");
-
+          if(obj.pstrxexp){
+            obj.pstrxexp = await formatDateTime(transaction.pstrxexp);
+            obj.pstrxexp = obj.pstrxexp.replace("/","-")
+          }
+          else obj.pstrxdat = ''
           if (transaction.pstrxtcd) {
             let option = {};
 
@@ -1449,11 +1462,8 @@ exports.generateRewardReport = async (req, res) => {
 
       obj.pstrxamt = await common.format_number(obj.pstrxamt);
       // console.log("obj.pstrxdat>>>>>>>>",obj.pstrxdat)
-      if(obj.pstrxdat){
         obj.pstrxdat = await formatDateTime(obj.pstrxdat);
-        obj.pstrxdat = obj.pstrxdat.replace("/","-")
-      }
-      else obj.pstrxdat = ''
+     
       // console.log("obj.pstrxdat222>>>>>>>>",obj.pstrxdat)
     } else if (rpt_type == "TRX") {
     } else if (rpt_type === "MBR") {
@@ -1502,7 +1512,7 @@ exports.generateRewardReport = async (req, res) => {
       { id: "psrwaveh", title: "Vehicle Number" },
       { id: "psrwaprddsc", title: "Type of Reward" },
       { id: "pstrxdat", title: "Transaction Date" },
-        { id: "createdAt", title: "Effective Date" },
+        // { id: "createdAt", title: "Effective Date" },
       { id: "pstrxexp", title: "Expire Date" },
       { id: "pstrxtcd", title: "Transaction Code" },
       { id: "pstrndcr", title: "DR/CR" },
