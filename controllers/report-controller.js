@@ -1077,8 +1077,7 @@ exports.generateRewardReport = async (req, res) => {
               raw: true,
             });
             if(policy.createdAt){
-              obj.createdAt = await formatDateTime(policy.createdAt);
-              obj.createdAt = obj.createdAt.replace("/","-")
+              obj.createdAt = await common.formatDate(policy.createdAt,"-");
             }
             else obj.createdAt = ''
           
@@ -1125,8 +1124,7 @@ exports.generateRewardReport = async (req, res) => {
           }
 
           if(transaction.pstrxdat){ 
-            obj.pstrxdat = await formatDateTime(transaction.pstrxdat);
-            obj.pstrxdat = obj.pstrxdat.replace("/","-")
+            obj.pstrxdat = await common.formatDate(transaction.pstrxdat,"-");
           }
           else obj.pstrxdat = ''
         
@@ -1134,10 +1132,10 @@ exports.generateRewardReport = async (req, res) => {
 
           obj.pstrxstd = await common.formatDate(transaction.pstrxstd, "-");
           if(transaction.pstrxexp){
-            obj.pstrxexp = await formatDateTime(transaction.pstrxexp);
-            obj.pstrxexp = obj.pstrxexp.replace("/","-")
+            obj.pstrxexp = await common.formatDate(transaction.pstrxexp,"-");
+
           }
-          else obj.pstrxdat = ''
+          else obj.pstrxexp = ''
           if (transaction.pstrxtcd) {
             let option = {};
 
