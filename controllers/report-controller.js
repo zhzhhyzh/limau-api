@@ -1449,7 +1449,11 @@ exports.generateRewardReport = async (req, res) => {
 
       obj.pstrxamt = await common.format_number(obj.pstrxamt);
       // console.log("obj.pstrxdat>>>>>>>>",obj.pstrxdat)
-      obj.pstrxdat = await formatDateTime(obj.pstrxdat);
+      if(obj.pstrxdat){
+        obj.pstrxdat = await formatDateTime(obj.pstrxdat);
+        obj.pstrxdat = obj.pstrxdat.replace("/","-")
+      }
+      else obj.pstrxdat = ''
       // console.log("obj.pstrxdat222>>>>>>>>",obj.pstrxdat)
     } else if (rpt_type == "TRX") {
     } else if (rpt_type === "MBR") {
@@ -1489,7 +1493,7 @@ exports.generateRewardReport = async (req, res) => {
   } else if (rpt_type == "TRX") {
     header = [
       { id: "psrwmuid", title: "Membership ID" },
-      { id: "psrwmbnm", title: "Purchaser Name" },
+      { id: "psrwmbnm", title: "Member Name" },
       { id: "psrwpoid", title: "Policy No." },
       { id: "createdAt", title: "Policy Issued Date" },
       { id: "psrwhoiddsc", title: "Insured Name" },
@@ -1498,8 +1502,8 @@ exports.generateRewardReport = async (req, res) => {
       { id: "psrwaveh", title: "Vehicle Number" },
       { id: "psrwaprddsc", title: "Type of Reward" },
       { id: "pstrxdat", title: "Transaction Date" },
-      //   { id: "pstrxstd", title: "Effective Date" },
-      { id: "pstrxexp", title: "Expiry Date" },
+        { id: "createdAt", title: "Effective Date" },
+      { id: "pstrxexp", title: "Expire Date" },
       { id: "pstrxtcd", title: "Transaction Code" },
       { id: "pstrndcr", title: "DR/CR" },
       { id: "pstrxamt", title: "Trans Amount" },
