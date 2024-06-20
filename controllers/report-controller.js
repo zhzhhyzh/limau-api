@@ -1682,12 +1682,7 @@ exports.generateRewardReport = async (req, res) => {
     }else if(from){
       title += " as " + from;
     }
-    const formattedDate = `${currentDate
-      .getDate()
-      .toString()
-      .padStart(2, "0")}/${(currentDate.getMonth() + 1)
-      .toString()
-      .padStart(2, "0")}/${currentDate.getFullYear()}`;
+    const formattedDate = await formatDateTime2(currentDate)
     var datePrinted = `Date Printed: ${formattedDate}`;
   } else if (rpt_type == "DC") {
     report_type = await common.retrieveSpecificGenCodes(
