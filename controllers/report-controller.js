@@ -1642,13 +1642,8 @@ exports.generateRewardReport = async (req, res) => {
 
     title = "Report: " + report_type.prgedesc;
 
-    const formattedDate = `${currentDate
-      .getDate()
-      .toString()
-      .padStart(2, "0")}/${(currentDate.getMonth() + 1)
-      .toString()
-      .padStart(2, "0")}/${currentDate.getFullYear()}`;
-    var datePrinted = `Date Printed: ${formattedDate}`;
+    const formattedDate = await formatDateTime2(currentDate)
+    var datePrinted = `Date Printed ${formattedDate}`;
   } else if (rpt_type == "TRX") {
     report_type = await common.retrieveSpecificGenCodes(
       null,
@@ -1659,15 +1654,16 @@ exports.generateRewardReport = async (req, res) => {
     var title = "";
     const currentDate = new Date();
 
-    title = "Report: " + report_type.prgedesc;
+    var datePrinted = "Report: " + report_type.prgedesc;
 
-    const formattedDate = `${currentDate
-      .getDate()
-      .toString()
-      .padStart(2, "0")}/${(currentDate.getMonth() + 1)
-      .toString()
-      .padStart(2, "0")}/${currentDate.getFullYear()}`;
-    var datePrinted = `Date Printed: ${formattedDate}`;
+    if(from){
+      datePrinted += " From " + await common.formatDate(from,"/")
+    }
+    if(to){
+      datePrinted += " To " + await common.formatDate(to,"/")
+    }
+    const formattedDate = await formatDateTime2(currentDate)
+    title = `Date Printed: ${formattedDate}`;
   }else if (rpt_type == "UC") {
     report_type = await common.retrieveSpecificGenCodes(
       null,
@@ -2040,7 +2036,7 @@ async function formatDateTime(value) {
   });
 }
 async function formatDate(value) {
-  return new Promise((resolve, reject) => {
+  return new Promise(async (resolve, reject) => {
     try {
       let date = new Date(value);
       if (date && !isNaN(date.getTime()))
@@ -2048,7 +2044,7 @@ async function formatDate(value) {
           _.padStart(
             _.padStart(date.getDate(), 2, "0") +
             "-" +
-            formatMonth(date.getMonth()) +
+            await formatMonth(date.getMonth()) +
             "-" +
             date.getFullYear(),
             2,
@@ -2056,6 +2052,26 @@ async function formatDate(value) {
           )
         );
       else return resolve("");
+    } catch (err) {
+      return resolve(value);
+    }
+  });
+}
+async function formatDateTime2(value, type, dateformat) {
+  return new Promise((resolve, reject) => {
+    try {
+      let date = new Date(value);
+      if (date && !isNaN(date.getTime())) {
+        let format = "DD/MM/YYYY ";
+        if (type == "12") format += "hh";
+        else format += "HH";
+        format += ":mm:ss A";
+
+        if (dateformat && dateformat !== "") {
+          format = dateformat;
+        }
+        return resolve(moment(value).format(format));
+      } else return resolve("");
     } catch (err) {
       return resolve(value);
     }
