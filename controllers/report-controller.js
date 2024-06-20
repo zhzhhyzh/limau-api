@@ -2057,20 +2057,12 @@ async function formatDate(value) {
     }
   });
 }
-async function formatDateTime2(value, type, dateformat) {
-  return new Promise((resolve, reject) => {
+async function formatDateTime2(value) {
+  return new Promise(async(resolve, reject) => {
     try {
       let date = new Date(value);
       if (date && !isNaN(date.getTime())) {
-        let format = "DD/MM/YYYY ";
-        if (type == "12") format += "hh";
-        else format += "HH";
-        format += ":mm:ss A";
-
-        if (dateformat && dateformat !== "") {
-          format = dateformat;
-        }
-        return resolve(moment(value).format(format));
+       return await formatDate(date) + " " + d.toTimeString().split(' ')[0];
       } else return resolve("");
     } catch (err) {
       return resolve(value);
