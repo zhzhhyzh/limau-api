@@ -1124,8 +1124,8 @@ exports.generateRewardReport = async (req, res) => {
             }
           }
 
-          if(obj.pstrxdat){
-            obj.pstrxdat = await formatDateTime(obj.pstrxdat);
+          if(transaction.pstrxdat){ 
+            obj.pstrxdat = await formatDateTime(transaction.pstrxdat);
             obj.pstrxdat = obj.pstrxdat.replace("/","-")
           }
           else obj.pstrxdat = ''
@@ -1133,7 +1133,7 @@ exports.generateRewardReport = async (req, res) => {
           obj.pstrxurb = transaction.pstrxurb;
 
           obj.pstrxstd = await common.formatDate(transaction.pstrxstd, "-");
-          if(obj.pstrxexp){
+          if(transaction.pstrxexp){
             obj.pstrxexp = await formatDateTime(transaction.pstrxexp);
             obj.pstrxexp = obj.pstrxexp.replace("/","-")
           }
