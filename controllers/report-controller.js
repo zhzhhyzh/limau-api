@@ -1123,6 +1123,10 @@ exports.generateRewardReport = async (req, res) => {
             }
           }
 
+          if(transaction.transCreatedAt){ 
+            obj.transCreatedAt = await formatDate(transaction.createdAt);
+          }
+          else obj.transCreatedAt = ''
           if(transaction.pstrxdat){ 
             obj.pstrxdat = await formatDate(transaction.pstrxdat);
           }
@@ -1509,8 +1513,8 @@ exports.generateRewardReport = async (req, res) => {
       { id: "psrwmphn", title: "Contact Details" },
       { id: "psrwaveh", title: "Vehicle Number" },
       { id: "psrwaprddsc", title: "Type of Reward" },
-      { id: "pstrxdat", title: "Transaction Date" },
-        // { id: "createdAt", title: "Effective Date" },
+      { id: "transCreatedAt", title: "Transaction Date" },
+        { id: "pstrxdat", title: "Effective Date" },
       { id: "pstrxexp", title: "Expire Date" },
       { id: "pstrxtcd", title: "Transaction Code" },
       { id: "pstrndcr", title: "DR/CR" },
@@ -1630,21 +1634,7 @@ exports.generateRewardReport = async (req, res) => {
       .toString()
       .padStart(2, "0")}/${currentDate.getFullYear()}`;
     var datePrinted = `Date Generated: ${formattedDate}`;
-  } else if (rpt_type == "MBR") {
-    report_type = await common.retrieveSpecificGenCodes(
-      null,
-      "RWDRPTS",
-      rpt_type
-    );
-    filename = "" + report_type.prgedesc;
-    var title = "";
-    const currentDate = new Date();
-
-    title = "Report: " + report_type.prgedesc;
-
-    const formattedDate = await formatDateTime2(currentDate)
-    var datePrinted = `Date Printed ${formattedDate}`;
-  } else if (rpt_type == "TRX") {
+  }  else if (rpt_type == "MBR"||rpt_type == "TRX"||rpt_type == "UC"||rpt_type == "DC"||rpt_type=="SC") {
     report_type = await common.retrieveSpecificGenCodes(
       null,
       "RWDRPTS",
@@ -1664,77 +1654,7 @@ exports.generateRewardReport = async (req, res) => {
     }
     const formattedDate = await formatDateTime2(currentDate)
     title = `Date Printed: ${formattedDate}`;
-  }else if (rpt_type == "UC") {
-    report_type = await common.retrieveSpecificGenCodes(
-      null,
-      "RWDRPTS",
-      rpt_type
-    );
-    filename = "" + report_type.prgedesc;
-    var title = "";
-    const currentDate = new Date();
-
-    title = "Report: " + report_type.prgedesc;
-    if (from&&to) {
-      title +=  " as " + from + " to " + to;
-    } else if(to) {
-      title += " to " + to;
-    }else if(from){
-      title += " as " + from;
-    }
-    const formattedDate = await formatDateTime2(currentDate)
-    var datePrinted = `Date Printed: ${formattedDate}`;
-  } else if (rpt_type == "DC") {
-    report_type = await common.retrieveSpecificGenCodes(
-      null,
-      "RWDRPTS",
-      rpt_type
-    );
-    filename = "" + report_type.prgedesc;
-    var title = "";
-    const currentDate = new Date();
-
-    title = "Report: " + report_type.prgedesc;
-    if (from&&to) {
-      title +=  " as " + from + " to " + to;
-    } else if(to) {
-      title += " to " + to;
-    }else if(from){
-      title += " as " + from;
-    }
-    const formattedDate = `${currentDate
-      .getDate()
-      .toString()
-      .padStart(2, "0")}/${(currentDate.getMonth() + 1)
-      .toString()
-      .padStart(2, "0")}/${currentDate.getFullYear()}`;
-    var datePrinted = `Date Printed: ${formattedDate}`;
-  } else if (rpt_type == "SC") {
-    report_type = await common.retrieveSpecificGenCodes(
-      null,
-      "RWDRPTS",
-      rpt_type
-    );
-    filename = "" + report_type.prgedesc;
-    var title = "";
-    const currentDate = new Date();
-
-    title = "Report: " + report_type.prgedesc;
-    if (from&&to) {
-      title +=  " as " + from + " to " + to;
-    } else if(to) {
-      title += " to " + to;
-    }else if(from){
-      title += " as " + from;
-    }
-    const formattedDate = `${currentDate
-      .getDate()
-      .toString()
-      .padStart(2, "0")}/${(currentDate.getMonth() + 1)
-      .toString()
-      .padStart(2, "0")}/${currentDate.getFullYear()}`;
-    var datePrinted = `Date Printed: ${formattedDate}`;
-  } 
+  }
 
   let end = "";
   if (format == "CSV") end = ".csv";
@@ -2057,7 +1977,7 @@ async function formatDateTime2(value) {
     try {
       let date = new Date(value);
       if (date && !isNaN(date.getTime())) {
-       return await formatDate(date) + " " + d.toTimeString().split(' ')[0];
+       return resolve(await common.formatDate(date,"/") + " " + date.toTimeString().split(' ')[0]);
       } else return resolve("");
     } catch (err) {
       return resolve(value);
