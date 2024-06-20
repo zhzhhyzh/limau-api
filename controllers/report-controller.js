@@ -1123,6 +1123,10 @@ exports.generateRewardReport = async (req, res) => {
             }
           }
 
+          if(transaction.transCreatedAt){ 
+            obj.transCreatedAt = await formatDate(transaction.createdAt);
+          }
+          else obj.transCreatedAt = ''
           if(transaction.pstrxdat){ 
             obj.pstrxdat = await formatDate(transaction.pstrxdat);
           }
@@ -1509,8 +1513,8 @@ exports.generateRewardReport = async (req, res) => {
       { id: "psrwmphn", title: "Contact Details" },
       { id: "psrwaveh", title: "Vehicle Number" },
       { id: "psrwaprddsc", title: "Type of Reward" },
-      { id: "pstrxdat", title: "Transaction Date" },
-        // { id: "createdAt", title: "Effective Date" },
+      { id: "transCreatedAt", title: "Transaction Date" },
+        { id: "pstrxdat", title: "Effective Date" },
       { id: "pstrxexp", title: "Expire Date" },
       { id: "pstrxtcd", title: "Transaction Code" },
       { id: "pstrndcr", title: "DR/CR" },
@@ -2057,7 +2061,7 @@ async function formatDateTime2(value) {
     try {
       let date = new Date(value);
       if (date && !isNaN(date.getTime())) {
-       return await formatDate(date) + " " + d.toTimeString().split(' ')[0];
+       return resolve(await common.formatDate(date,"/") + " " + date.toTimeString().split(' ')[0]);
       } else return resolve("");
     } catch (err) {
       return resolve(value);
