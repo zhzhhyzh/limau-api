@@ -976,7 +976,7 @@ exports.generateRewardReport = async (req, res) => {
             where: { psrwpoid: account.psrwpoid },
             raw: true,
           });
-          obj.createdAt = await common.formatDate(policy.createdAt, "-");
+          obj.createdAt = await formatDate(policy.createdAt);
           if (policy && policy.psrwhoid) {
             let policyHolder = await psrwdmbr.findOne({
               where: { psrwmuid: policy.psrwhoid },
@@ -1077,8 +1077,7 @@ exports.generateRewardReport = async (req, res) => {
               raw: true,
             });
             if(policy.createdAt){
-              obj.createdAt = await formatDateTime(policy.createdAt);
-              obj.createdAt = obj.createdAt.replace("/","-")
+              obj.createdAt = await formatDate(policy.createdAt);
             }
             else obj.createdAt = ''
           
@@ -1125,19 +1124,18 @@ exports.generateRewardReport = async (req, res) => {
           }
 
           if(transaction.pstrxdat){ 
-            obj.pstrxdat = await formatDateTime(transaction.pstrxdat);
-            obj.pstrxdat = obj.pstrxdat.replace("/","-")
+            obj.pstrxdat = await formatDate(transaction.pstrxdat);
           }
           else obj.pstrxdat = ''
         
           obj.pstrxurb = transaction.pstrxurb;
 
-          obj.pstrxstd = await common.formatDate(transaction.pstrxstd, "-");
+          obj.pstrxstd = await formatDate(transaction.pstrxstd);
           if(transaction.pstrxexp){
-            obj.pstrxexp = await formatDateTime(transaction.pstrxexp);
-            obj.pstrxexp = obj.pstrxexp.replace("/","-")
+            obj.pstrxexp = await formatDate(transaction.pstrxexp);
+
           }
-          else obj.pstrxdat = ''
+          else obj.pstrxexp = ''
           if (transaction.pstrxtcd) {
             let option = {};
 
@@ -2036,6 +2034,28 @@ async function formatDateTime(value) {
       } else {
         return resolve("");
       }
+    } catch (err) {
+      return resolve(value);
+    }
+  });
+}
+async function formatDate(value) {
+  return new Promise((resolve, reject) => {
+    try {
+      let date = new Date(value);
+      if (date && !isNaN(date.getTime()))
+        return resolve(
+          _.padStart(
+            _.padStart(date.getDate(), 2, "0") +
+            "-" +
+            formatMonth(date.getMonth()) +
+            "-" +
+            date.getFullYear(),
+            2,
+            "0"
+          )
+        );
+      else return resolve("");
     } catch (err) {
       return resolve(value);
     }
