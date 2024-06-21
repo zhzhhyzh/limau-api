@@ -31,6 +31,7 @@ const psrwdacn = db.psrwdacn;
 const psrwdmbr = db.psrwdmbr;
 const psrwprdp = db.psrwprdp;
 const psrwdpfl = db.psrwdpfl;
+const pscmkrqt = db.pscmkrqt;
 // Path Variable
 const RPTPath = config.reportPath;
 
@@ -810,7 +811,7 @@ exports.listReward = async (req, res) => {
     option.prrpttyp = req.query.prrpttyp;
   else {
     option.prrpttyp = {
-      [Op.or]: ["RWD0001", "RWD0002", "MBR", "TRX","UC","DC","SC"],
+      [Op.or]: ["RWD0001", "RWD0002", "MBR", "TRX", "UC", "DC", "SC"],
     };
   }
 
@@ -873,7 +874,7 @@ exports.listReward = async (req, res) => {
 
 exports.generateRewardReport = async (req, res) => {
   let type = "L";
-  if(req.body.from||req.body.to) type = "R"
+  if (req.body.from || req.body.to) type = "R";
   let rpt_type = req.body.prrpttyp ? req.body.prrpttyp : "";
   if (!rpt_type || _.isEmpty(rpt_type))
     return returnError(req, 500, "REPORTTYPEISREQUIRED", res);
@@ -1076,11 +1077,10 @@ exports.generateRewardReport = async (req, res) => {
               where: { psrwpsts: "A", psrwpoid: account.psrwpoid },
               raw: true,
             });
-            if(policy.createdAt){
+            if (policy.createdAt) {
               obj.createdAt = await formatDate(policy.createdAt);
-            }
-            else obj.createdAt = ''
-          
+            } else obj.createdAt = "";
+
             if (policy && policy.psrwhoid) {
               let policyHolder = await psrwdmbr.findOne({
                 where: { psrwmuid: policy.psrwhoid },
@@ -1123,23 +1123,19 @@ exports.generateRewardReport = async (req, res) => {
             }
           }
 
-          if(transaction.transCreatedAt){ 
+          if (transaction.transCreatedAt) {
             obj.transCreatedAt = await formatDate(transaction.createdAt);
-          }
-          else obj.transCreatedAt = ''
-          if(transaction.pstrxdat){ 
+          } else obj.transCreatedAt = "";
+          if (transaction.pstrxdat) {
             obj.pstrxdat = await formatDate(transaction.pstrxdat);
-          }
-          else obj.pstrxdat = ''
-        
+          } else obj.pstrxdat = "";
+
           obj.pstrxurb = transaction.pstrxurb;
 
           obj.pstrxstd = await formatDate(transaction.pstrxstd);
-          if(transaction.pstrxexp){
+          if (transaction.pstrxexp) {
             obj.pstrxexp = await formatDate(transaction.pstrxexp);
-
-          }
-          else obj.pstrxexp = ''
+          } else obj.pstrxexp = "";
           if (transaction.pstrxtcd) {
             let option = {};
 
@@ -1178,14 +1174,14 @@ exports.generateRewardReport = async (req, res) => {
           where: { psrwpoid: policy.psrwpoid, psrwaprd: "UC" },
           raw: true,
         });
-        let option = {}
+        let option = {};
         if (type != "L") {
           option.pspflpdt = {
             [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
           };
         }
         let pfls = await psrwdpfl.findAll({
-          where: { psrwaccn: acc.psrwaccn, ...option  },
+          where: { psrwaccn: acc.psrwaccn, ...option },
           raw: true,
         });
         pfls.sort(compare);
@@ -1195,7 +1191,7 @@ exports.generateRewardReport = async (req, res) => {
           obj.psrwmuid = member.psrwmuid;
           obj.psrwmbnm = member.psrwmbnm;
           obj.psrwpoid = policy.psrwpoid;
-          obj.createdAt = await common.formatDate(policy.createdAt,'-');
+          obj.createdAt = await common.formatDate(policy.createdAt, "-");
           if (policy && policy.psrwhoid) {
             let policyHolder = await psrwdmbr.findOne({
               where: { psrwmuid: policy.psrwhoid },
@@ -1209,8 +1205,8 @@ exports.generateRewardReport = async (req, res) => {
           }
           if (policy && policy.psrwaveh) {
             obj.psrwaveh = policy.psrwaveh;
-          }else{
-            obj.psrwaveh = ""
+          } else {
+            obj.psrwaveh = "";
           }
           if (policy && policy.psrwduid) {
             let driver = await psrwdmbr.findOne({
@@ -1254,14 +1250,14 @@ exports.generateRewardReport = async (req, res) => {
           where: { psrwpoid: policy.psrwpoid, psrwaprd: "DC" },
           raw: true,
         });
-        let option = {}
+        let option = {};
         if (type != "L") {
           option.pspflpdt = {
             [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
           };
         }
         let pfls = await psrwdpfl.findAll({
-          where: { psrwaccn: acc.psrwaccn, ...option  },
+          where: { psrwaccn: acc.psrwaccn, ...option },
           raw: true,
         });
         pfls.sort(compare);
@@ -1271,7 +1267,7 @@ exports.generateRewardReport = async (req, res) => {
           obj.psrwmuid = member.psrwmuid;
           obj.psrwmbnm = member.psrwmbnm;
           obj.psrwpoid = policy.psrwpoid;
-          obj.createdAt = await common.formatDate(policy.createdAt,'-');
+          obj.createdAt = await common.formatDate(policy.createdAt, "-");
           if (policy && policy.psrwhoid) {
             let policyHolder = await psrwdmbr.findOne({
               where: { psrwmuid: policy.psrwhoid },
@@ -1285,8 +1281,8 @@ exports.generateRewardReport = async (req, res) => {
           }
           if (policy && policy.psrwaveh) {
             obj.psrwaveh = policy.psrwaveh;
-          }else{
-            obj.psrwaveh = ""
+          } else {
+            obj.psrwaveh = "";
           }
           if (policy && policy.psrwduid) {
             let driver = await psrwdmbr.findOne({
@@ -1334,14 +1330,14 @@ exports.generateRewardReport = async (req, res) => {
           where: { psrwpoid: policy.psrwpoid, psrwaprd: "SC" },
           raw: true,
         });
-        let option = {}
+        let option = {};
         if (type != "L") {
           option.pspflpdt = {
             [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
           };
         }
         let pfls = await psrwdpfl.findAll({
-          where: { psrwaccn: acc.psrwaccn, ...option  },
+          where: { psrwaccn: acc.psrwaccn, ...option },
           raw: true,
         });
         pfls.sort(compare);
@@ -1351,7 +1347,7 @@ exports.generateRewardReport = async (req, res) => {
           obj.psrwmuid = member.psrwmuid;
           obj.psrwmbnm = member.psrwmbnm;
           obj.psrwpoid = policy.psrwpoid;
-          obj.createdAt = await common.formatDate(policy.createdAt,'-');
+          obj.createdAt = await common.formatDate(policy.createdAt, "-");
           if (policy && policy.psrwhoid) {
             let policyHolder = await psrwdmbr.findOne({
               where: { psrwmuid: policy.psrwhoid },
@@ -1365,8 +1361,8 @@ exports.generateRewardReport = async (req, res) => {
           }
           if (policy && policy.psrwaveh) {
             obj.psrwaveh = policy.psrwaveh;
-          }else{
-            obj.psrwaveh = ""
+          } else {
+            obj.psrwaveh = "";
           }
           if (policy && policy.psrwduid) {
             let driver = await psrwdmbr.findOne({
@@ -1396,6 +1392,231 @@ exports.generateRewardReport = async (req, res) => {
           rows.push(obj);
         }
         rows.push({});
+      }
+    }
+  } else if (rpt_type == "ADJ") {
+    let members = await psrwdmbr.findAll({ raw: true, order: ["psrwmuid"] });
+
+    for (var i = 0; i < members.length; i++) {
+      let member = members[i];
+      let accounts = await psrwdacn.findAll({
+        where: { psrwmuid: member.psrwmuid },
+        order: ["psrwpoid"],
+        raw: true,
+      });
+      // let totalCashable = 0
+      // let totalNonCashable = 0
+      for (var j = 0; j < accounts.length; j++) {
+        let policy = {};
+        let account = accounts[j];
+        let option = {};
+        if (type != "L") {
+          option.pstrxdat = {
+            [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
+          };
+        }
+        let transactions = await psrwdtrx.findAll({
+          where: {
+            psrwaccn: account.psrwaccn,
+            pstrxtcd: ["13", "14", "52"],
+            ...option,
+          },
+          raw: true,
+        });
+        for (var k = 0; k < transactions.length; k++) {
+          let transaction = transactions[k];
+          let obj = {};
+          obj.psrwmuid = member.psrwmuid;
+          obj.psrwmbnm = member.psrwmbnm;
+          obj.psrwpoid = account.psrwpoid;
+
+          if (account.psrwpoid) {
+            policy = await psrwdpol.findOne({
+              where: { psrwpsts: "A", psrwpoid: account.psrwpoid },
+              raw: true,
+            });
+            if (policy.createdAt) {
+              obj.createdAt = await formatDate(policy.createdAt);
+            } else obj.createdAt = "";
+
+            if (policy && policy.psrwhoid) {
+              let policyHolder = await psrwdmbr.findOne({
+                where: { psrwmuid: policy.psrwhoid },
+                raw: true,
+              });
+              if (policyHolder && policyHolder.psrwmbnm)
+                obj.psrwhoiddsc = policyHolder.psrwmbnm;
+              else obj.psrwhoiddsc = "";
+            } else {
+              obj.psrwhoiddsc = "";
+            }
+            if (policy && policy.psrwduid) {
+              let driver = await psrwdmbr.findOne({
+                where: { psrwmuid: policy.psrwduid },
+                raw: true,
+              });
+              if (driver && driver.psrwmbnm) obj.psrwduiddsc = driver.psrwmbnm;
+              else obj.psrwduiddsc = "";
+            } else {
+              obj.psrwduiddsc = "";
+            }
+          }
+
+          if (transaction.pstrxtcd) {
+            let tranCode = await pstrnscd.findOne({
+              where: { pstrnscd: transaction.pstrxtcd },
+              raw: true,
+            });
+            if (tranCode) {
+              obj.pstrndcr = tranCode.pstrndcr;
+              let description = await common.retrieveSpecificGenCodes(
+                req,
+                "DRCRCDE",
+                obj.pstrndcr
+              );
+              if (description && !_.isEmpty(description.prgedesc))
+                obj.pstrndcrdsc = description.prgedesc;
+              else obj.pstrndcrdsc = obj.pstrndcr;
+            } else {
+              obj.pstrndcr = "";
+              obj.pstrndcrdsc = "";
+            }
+          }
+          // obj.psrwmphn = String(member.psrwmphn);
+          if (policy && policy.psrwaveh) {
+            obj.psrwaveh = policy.psrwaveh;
+          }
+
+          if (account.psrwaprd) {
+            let product = await psrwprdp.findOne({
+              where: { psprdcde: account.psrwaprd },
+              raw: true,
+            });
+            if (product && product.psprddsc) obj.psrwaprddsc = product.psprddsc;
+
+            // if (product && product.psprdcid) {
+            //   obj.cashableEndBal =
+            //     product.psprdcid === "Y" ? transaction.pstrxerb : "0.00";
+            //   obj.nonCashableEndBal =
+            //     product.psprdcid === "N" ? transaction.pstrxerb : "0.00";
+            // }
+          }
+
+          if (transaction.transCreatedAt) {
+            obj.transCreatedAt = await formatDate(transaction.createdAt);
+          } else obj.transCreatedAt = "";
+          if (transaction.pstrxdat) {
+            obj.pstrxdat = await formatDate(transaction.pstrxdat);
+          } else obj.pstrxdat = "";
+
+          // obj.pstrxurb = transaction.pstrxurb;
+
+          // obj.pstrxstd = await formatDate(transaction.pstrxstd);
+          // if (transaction.pstrxexp) {
+          //   obj.pstrxexp = await formatDate(transaction.pstrxexp);
+          // } else obj.pstrxexp = "";
+          if (transaction.pstrxtcd) {
+            let option = {};
+
+            let tranCode = await pstrnscd.findOne({
+              where: { pstrnscd: transaction.pstrxtcd },
+            });
+            if (tranCode && tranCode.pstrndsc) {
+              obj.pstrxtcd = transaction.pstrxtcd + " - " + tranCode.pstrndsc;
+            } else {
+              obj.pstrxtcd = transaction.pstrxtcd;
+            }
+            if (tranCode && tranCode.pstrndcr) {
+              obj.pstrndcr = tranCode.pstrndcr;
+            }
+          }
+
+          obj.pstrxamt = transaction.pstrxamt;
+
+          let cmkrqt = await pscmkrqt.findOne({
+            where: {
+              psrqtrfn: {
+                [Op.like]:
+                  "%" + 'pstrxref\\":\\"' + transaction[i].pstrxref + "%",
+              },
+            },
+            raw: true,
+          });
+          if (cmkrqt) {
+            obj.psrqtckr = cmkrqt.psrqtckr;
+            obj.psrqtmkr = cmkrqt.psrqtmkr;
+          } else {
+            obj.psrqtckr = "";
+            obj.psrqtmkr = "";
+          }
+
+          rows.push(obj);
+        }
+
+        rows.push({});
+      }
+    }
+  } else if (rpt_type == "FC") {
+    let members = await psrwdmbr.findAll({ raw: true, order: ["psrwmuid"] });
+    for (var i = 0; i < members.length; i++) {
+      let member = members[i];
+      let member_id = member.psrwmuid;
+      
+      let year_start = req.query.year_start;
+      let month_start = req.query.month_start;
+      let year_end = req.query.year_end;
+      let month_end = req.query.month_end;
+
+      for (var j = year_start; j <= year_end; j++) {
+        let start = new Date();
+        start.setDate(1);
+        if (j === start) start.setMonth(month_start);
+        else start.setMonth(0);
+        // Get Months for the Year
+        start.setHours(0, 0, 0, 0);
+        start.setFullYear(j);
+
+        let end = new Date();
+        if (j === year_end) end.setMonth(month_end);
+        else end.setMonth(11);
+
+        end.setDate(end.getDate() - 1);
+        end.setHours(23, 59, 59, 999);
+
+        for (var i = start.getMonth(); i < year_start.getMonth() + 1; i++) {
+          let temp_start = new Date(start);
+          temp_start.setDate(1);
+          temp_start.setMonth(i);
+
+          let temp_end = new Date(temp_start);
+          temp_end.setMonth(temp_end.getMonth() + 1);
+          temp_end.setDate(temp_end.getDate() - 1);
+
+          let {
+            total_fc,
+            fc_active,
+            fc_inactive,
+            referrer_earned,
+            referee_earned,
+          } = await rewards_common.fc_profiling(
+            member_id,
+            temp_start,
+            temp_end
+          );
+
+          rows.push({
+            year: j,
+            psrwmuid: member_id,
+            psrwmphn: String(member.psrwmphn),
+            month: await getMonthDescription(i),
+            total_fc,
+            fc_active,
+            fc_inactive,
+            referrer_earned,
+            referee_earned,
+            
+          });
+        }
       }
     }
   }
@@ -1464,8 +1685,8 @@ exports.generateRewardReport = async (req, res) => {
 
       obj.pstrxamt = await common.format_number(obj.pstrxamt);
       // console.log("obj.pstrxdat>>>>>>>>",obj.pstrxdat)
-        obj.pstrxdat = await formatDateTime(obj.pstrxdat);
-     
+      obj.pstrxdat = await formatDateTime(obj.pstrxdat);
+
       // console.log("obj.pstrxdat222>>>>>>>>",obj.pstrxdat)
     } else if (rpt_type == "TRX") {
     } else if (rpt_type === "MBR") {
@@ -1514,7 +1735,7 @@ exports.generateRewardReport = async (req, res) => {
       { id: "psrwaveh", title: "Vehicle Number" },
       { id: "psrwaprddsc", title: "Type of Reward" },
       { id: "transCreatedAt", title: "Transaction Date" },
-        { id: "pstrxdat", title: "Effective Date" },
+      { id: "pstrxdat", title: "Effective Date" },
       { id: "pstrxexp", title: "Expire Date" },
       { id: "pstrxtcd", title: "Transaction Code" },
       { id: "pstrndcr", title: "DR/CR" },
@@ -1523,7 +1744,7 @@ exports.generateRewardReport = async (req, res) => {
       { id: "nonCashableEndBal", title: "Non-Cashable End Bal" },
       { id: "pstrxurb", title: "Non-Cashable Unearned" },
     ];
-  }else if(rpt_type=="UC"){
+  } else if (rpt_type == "UC") {
     header = [
       { id: "psrwmuid", title: "Membership ID" },
       { id: "psrwmbnm", title: "Member Name" },
@@ -1546,8 +1767,7 @@ exports.generateRewardReport = async (req, res) => {
       { id: "pspflapa", title: "AVG Paid" },
       { id: "pspfllen", title: "UC Earned" },
     ];
-  
-  }else if(rpt_type=="DC"){
+  } else if (rpt_type == "DC") {
     header = [
       { id: "psrwmuid", title: "Membership ID" },
       { id: "psrwmbnm", title: "Member Name" },
@@ -1574,7 +1794,7 @@ exports.generateRewardReport = async (req, res) => {
       { id: "pspfldsr", title: "DC %" },
       { id: "pspfldse", title: "DC Earned" },
     ];
-  }else if(rpt_type=="SC"){
+  } else if (rpt_type == "SC") {
     header = [
       { id: "psrwmuid", title: "Membership ID" },
       { id: "psrwmbnm", title: "Member Name" },
@@ -1598,9 +1818,33 @@ exports.generateRewardReport = async (req, res) => {
       { id: "pspflast", title: "Walking Steps" },
       { id: "pspflacs", title: "AVG Steps" },
       { id: "pspflste", title: "SC Earning" },
-     
     ];
-  }
+  } else if (rpt_type == "ADJ") {
+    header = [
+      { id: "pstrxdat", title: "Transaction Date" },
+      { id: "psrwmuid", title: "Member ID" },
+      { id: "psrwmbnm", title: "Member Name" },
+      { id: "psrwduiddsc", title: "Main Driver Name" },
+      { id: "psrwpoid", title: "Policy No" },
+      { id: "psrwaveh", title: "Veh No" },
+      { id: "psrwaprd", title: "Reward Type" },
+      { id: "pstrxamt", title: "Adjusted Amount" },
+      { id: "pstrndcrdsc", title: "DR / CR" },
+      { id: "psrqtmkr", title: "Submitted By" },
+      { id: "psrqtckr", title: "Approved By" },
+    ];
+  }else if (rpt_type == "FC") {
+    header = [
+      { id: "year", title: "year" },
+      { id: "month", title: "month" },
+      { id: "psrwmuid", title: "Membership ID" },
+      { id: "total_fc", title: "Total Friend Credit" },
+      { id: "fc_active", title: "Friend Credit Activate" },
+      { id: "fc_inactive", title: "Friend Credit Pending Response" },
+      { id: "referrer_earned", title: "Total Friend Credit Referrer Amount" },
+      { id: "referee_earned", title: "Total Friend Credit Referred Amount" },
+     ];
+  } 
 
   let report_type = "";
   let filename = "";
@@ -1634,7 +1878,15 @@ exports.generateRewardReport = async (req, res) => {
       .toString()
       .padStart(2, "0")}/${currentDate.getFullYear()}`;
     var datePrinted = `Date Generated: ${formattedDate}`;
-  }  else if (rpt_type == "MBR"||rpt_type == "TRX"||rpt_type == "UC"||rpt_type == "DC"||rpt_type=="SC") {
+  } else if (
+    rpt_type == "MBR" ||
+    rpt_type == "TRX" ||
+    rpt_type == "UC" ||
+    rpt_type == "DC" ||
+    rpt_type == "SC" ||
+    rpt_type == "ADJ" ||
+    rpt_type == "FC"
+  ) {
     report_type = await common.retrieveSpecificGenCodes(
       null,
       "RWDRPTS",
@@ -1646,13 +1898,13 @@ exports.generateRewardReport = async (req, res) => {
 
     var datePrinted = "Report: " + report_type.prgedesc;
 
-    if(from){
-      datePrinted += " From " + await common.formatDate(from,"/")
+    if (from) {
+      datePrinted += " From " + (await common.formatDate(from, "/"));
     }
-    if(to){
-      datePrinted += " To " + await common.formatDate(to,"/")
+    if (to) {
+      datePrinted += " To " + (await common.formatDate(to, "/"));
     }
-    const formattedDate = await formatDateTime2(currentDate)
+    const formattedDate = await formatDateTime2(currentDate);
     title = `Date Printed: ${formattedDate}`;
   }
 
@@ -1958,10 +2210,10 @@ async function formatDate(value) {
         return resolve(
           _.padStart(
             _.padStart(date.getDate(), 2, "0") +
-            "-" +
-            await formatMonth(date.getMonth()) +
-            "-" +
-            date.getFullYear(),
+              "-" +
+              (await formatMonth(date.getMonth())) +
+              "-" +
+              date.getFullYear(),
             2,
             "0"
           )
@@ -1973,11 +2225,15 @@ async function formatDate(value) {
   });
 }
 async function formatDateTime2(value) {
-  return new Promise(async(resolve, reject) => {
+  return new Promise(async (resolve, reject) => {
     try {
       let date = new Date(value);
       if (date && !isNaN(date.getTime())) {
-       return resolve(await common.formatDate(date,"/") + " " + date.toTimeString().split(' ')[0]);
+        return resolve(
+          (await common.formatDate(date, "/")) +
+            " " +
+            date.toTimeString().split(" ")[0]
+        );
       } else return resolve("");
     } catch (err) {
       return resolve(value);
@@ -2050,4 +2306,50 @@ function compare(a, b) {
     }
   }
   return 0;
+}
+
+function getMonthDescription(month) {
+  return new Promise((resolve, reject) => {
+    let month_desc = "";
+    switch (month) {
+      case 0:
+        month_desc = "Jan";
+        break;
+      case 1:
+        month_desc = "Feb";
+        break;
+      case 2:
+        month_desc = "Mar";
+        break;
+      case 3:
+        month_desc = "Apr";
+        break;
+      case 4:
+        month_desc = "May";
+        break;
+      case 5:
+        month_desc = "Jun";
+        break;
+      case 6:
+        month_desc = "Jul";
+        break;
+      case 7:
+        month_desc = "Aug";
+        break;
+      case 8:
+        month_desc = "Sep";
+        break;
+      case 9:
+        month_desc = "Oct";
+        break;
+      case 10:
+        month_desc = "Nov";
+        break;
+      case 11:
+        month_desc = "Dec";
+        break;
+    }
+
+    return resolve(month_desc);
+  });
 }
