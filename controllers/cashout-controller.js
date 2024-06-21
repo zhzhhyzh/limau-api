@@ -36,7 +36,7 @@ exports.list_cashable = async (req, res) => {
     }
 
     let get_orders_url =
-        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_vehicles.url;
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_vehicles.url;
     get_orders_url = get_orders_url.replace("{{user}}", req.user.psmbrpid);
 
     let orders = await common

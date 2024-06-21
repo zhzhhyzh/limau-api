@@ -25,6 +25,7 @@ const psnotimg = db.psnotimg;
 const psemldtl = db.psemldtl;
 const psmbrpms = db.psmbrpms;
 const psmbrvmd = db.psmbrvmd;
+const psmbrlmt = db.psmbrlmt;
 
 // Common Function
 const Op = db.Sequelize.Op;
@@ -1735,7 +1736,7 @@ exports.get_request = async (req, res) => {
       };
 
       // Get Vehicle from i2go
-      let url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+      let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
       url = url.replace("{{vehicle}}", request.psrqtkey);
 
       await common
@@ -1870,7 +1871,7 @@ exports.approve_request = async (req, res) => {
 
           // Get Policy Information
           let policy_url =
-            i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+            process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
           policy_url = policy_url.replace("{{policyID}}", vehicle.psvehpol);
           let policy = await common
             .getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C")
@@ -1895,7 +1896,7 @@ exports.approve_request = async (req, res) => {
 
             await common
               .postAPI(
-                i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+                process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
                 body_relation,
                 headers_i2go,
                 req.user.psmbruid,
@@ -2150,6 +2151,48 @@ exports.validateVehicleNumber = async (req, res) => {
     else return returnSuccess(200, { add_vehicle: true }, res);
   } else return returnError(req, 500, "USERNOTFOUND", res);
 };
+
+exports.list_my_requests = async (req, res) => {
+  let limit = 10;
+  if (req.query.limit) limit = req.query.limit;
+
+  let from = 0;
+  if (!req.query.page) from = 0;
+  else from = parseInt(req.query.page) * parseInt(limit);
+
+  let my_requests = await psmbrlmt.findAll({
+    limit: parseInt(limit),
+    offset: from,
+    where: {
+      psmbruid: req.user.psmbruid
+    }, raw: true, order: [['id', 'DESC']],
+  });
+
+  let newRows = [];
+  for (var i = 0; i < my_requests.length; i++) {
+    let obj = my_requests[i];
+
+    if (obj.pslmtsts && !_.isEmpty(obj.pslmtsts)) {
+      let description = await common.retrieveSpecificGenCodes(req, "APRV", obj.pslmtsts);
+      if (!description && !_.isEmpty(description.prgedesc)) obj.pslmtstsdsc = description.prgedesc;
+      else obj.pslmtstsdsc = obj.pslmtsts;
+    }
+
+    newRows.push(obj);
+  }
+
+  if (count > 0)
+    return returnSuccess(
+      200,
+      {
+        total: count,
+        data: newRows,
+        extra: {},
+      },
+      res
+    );
+  else return returnSuccess(200, { total: 0, data: [], extra: {} }, res);
+}
 
 async function getVehicle_field(veh_attr, field, desc_ind) {
   return new Promise((resolve, reject) => {

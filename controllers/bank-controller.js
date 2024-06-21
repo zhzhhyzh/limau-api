@@ -41,7 +41,7 @@ exports.list_accounts = async (req, res) => {
     let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, false, req.user.psmbruid);
     if (!policy_information && _.isEmpty(policy_information)) return returnSuccess(200, { data: [] }, res);
 
-    let get_banks_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_list.url;
+    let get_banks_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_list.url;
     get_banks_url = get_banks_url.replace("{{partnerID}}", policy_information.policy.holder.id);
 
     let banks = await common.getAPI(get_banks_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -114,7 +114,7 @@ exports.create_account = async (req, res) => {
     }
     if (err_ind) return returnError(req, 400, errors, res);
 
-    let create_bank_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_add.url;
+    let create_bank_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_add.url;
 
     let body_create = {
         "businessPartner": partner_id,
@@ -175,7 +175,7 @@ exports.update_account = async (req, res) => {
     }
     if (err_ind) return returnError(req, 400, errors, res);
 
-    let update_bank_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_upd.url;
+    let update_bank_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_upd.url;
     update_bank_url = update_bank_url.replace("{{bankAccountID}}", req.body.account_id)
 
     let body_patch = {
@@ -209,7 +209,7 @@ exports.delete_account = async (req, res) => {
     let account_id = req.body.account_id ? req.body.account_id : "";
     if (!account_id || _.isEmpty(account_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
-    let delete_bank_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_del.url;
+    let delete_bank_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_del.url;
     delete_bank_url = delete_bank_url.replace("{{bankAccountID}}", account_id)
 
     let created = await common.postAPI(delete_bank_url, {}, headers_i2go, req.user.psmbruid, "C", 'D').catch(err => {

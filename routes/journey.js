@@ -51,4 +51,9 @@ router.get("/nationality", authenticateRoute, journey.nationality);
 // @access  Private
 router.get("/get_effective_date", authenticateRoute, journey.get_effective_date);
 
+// @route   GET api/journey/check_quotation_limit
+// @desc    Check Quotation Limit
+// @access  Private
+router.get("/check_quotation_limit", authenticateRoute, journey.check_quotation_limit);
+
 module.exports = router;

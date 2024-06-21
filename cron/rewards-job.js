@@ -112,7 +112,7 @@ async function patch_policy_information() {
                 let policy_id = policy[i].psrwpoid;
 
                 // Get Policy
-                let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+                let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
                 policy_url = policy_url.replace("{{policyID}}", policy_id);
                 policy_url = policy_url + "/?expand=versions";
 
