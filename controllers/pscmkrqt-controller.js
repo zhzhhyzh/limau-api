@@ -232,8 +232,8 @@ exports.list = async (req, res) => {
       if(trans) obj.pstrndsc = trans.pstrndsc
     }
 
-    obj.psrqtstd = await common.formatDateTime(obj.psrqtstd, "12");
-    obj.psrqtmkd = await common.formatDate(obj.psrqtmkd, "-");
+    obj.psrqtstd = await common.formatDate(obj.psrqtstd, "-");
+    obj.psrqtmkd = await common.formatDateTime(obj.psrqtmkd, "12");
 
     newRows.push(obj);
   }
