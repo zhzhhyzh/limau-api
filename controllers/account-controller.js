@@ -66,11 +66,11 @@ exports.account = async (req, res) => {
       mtd, ytd, ltd
     }
 
-    if(account.psrwacbl && !_.isEmpty(account.psrwacbl)){
+    if (account.psrwacbl && !_.isEmpty(account.psrwacbl)) {
       account.psrwacbl = await common.format_number(account.psrwacbl);
     }
 
-    if(account.psrwaubl && !_.isEmpty(account.psrwaubl)){
+    if (account.psrwaubl && !_.isEmpty(account.psrwaubl)) {
       account.psrwaubl = await common.format_number(account.psrwaubl);
     }
 
@@ -174,7 +174,9 @@ exports.referral_information = async (req, res) => {
     });
   }
 
-  return returnSuccess(200, monthly_records, res);
+  if(monthly_records.length > 0) return returnSuccess(200, { total: monthly_records.length, data: monthly_records }, res); 
+  else return returnSuccess(200, { total: 0, data: [] }, res);
+  
 }
 
 exports.expiring_credits = async (req, res) => {
