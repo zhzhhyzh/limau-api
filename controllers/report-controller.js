@@ -31,7 +31,7 @@ const psrwdacn = db.psrwdacn;
 const psrwdmbr = db.psrwdmbr;
 const psrwprdp = db.psrwprdp;
 const psrwdpfl = db.psrwdpfl;
-const pscmkrqt = db.pscmkrqt;
+const psrwprcp = db.psrwprcp;
 // Path Variable
 const RPTPath = config.reportPath;
 
@@ -811,7 +811,7 @@ exports.listReward = async (req, res) => {
     option.prrpttyp = req.query.prrpttyp;
   else {
     option.prrpttyp = {
-      [Op.or]: ["RWD0001", "RWD0002", "MBR", "TRX", "UC", "DC", "SC"],
+      [Op.or]: ["RWD0001", "RWD0002", "MBR", "TRX","UC","DC","SC","ADJ","FC","PROMO" ],
     };
   }
 
@@ -874,7 +874,7 @@ exports.listReward = async (req, res) => {
 
 exports.generateRewardReport = async (req, res) => {
   let type = "L";
-  if (req.body.from || req.body.to) type = "R";
+  if(req.body.from||req.body.to) type = "R"
   let rpt_type = req.body.prrpttyp ? req.body.prrpttyp : "";
   if (!rpt_type || _.isEmpty(rpt_type))
     return returnError(req, 500, "REPORTTYPEISREQUIRED", res);
@@ -1181,7 +1181,7 @@ exports.generateRewardReport = async (req, res) => {
           };
         }
         let pfls = await psrwdpfl.findAll({
-          where: { psrwaccn: acc.psrwaccn, ...option },
+          where: { psrwaccn: acc.psrwaccn, ...option  },
           raw: true,
         });
         pfls.sort(compare);
@@ -1191,7 +1191,7 @@ exports.generateRewardReport = async (req, res) => {
           obj.psrwmuid = member.psrwmuid;
           obj.psrwmbnm = member.psrwmbnm;
           obj.psrwpoid = policy.psrwpoid;
-          obj.createdAt = await common.formatDate(policy.createdAt, "-");
+          obj.createdAt = await common.formatDate(policy.createdAt,'-');
           if (policy && policy.psrwhoid) {
             let policyHolder = await psrwdmbr.findOne({
               where: { psrwmuid: policy.psrwhoid },
@@ -1205,8 +1205,8 @@ exports.generateRewardReport = async (req, res) => {
           }
           if (policy && policy.psrwaveh) {
             obj.psrwaveh = policy.psrwaveh;
-          } else {
-            obj.psrwaveh = "";
+          }else{
+            obj.psrwaveh = ""
           }
           if (policy && policy.psrwduid) {
             let driver = await psrwdmbr.findOne({
@@ -1250,14 +1250,14 @@ exports.generateRewardReport = async (req, res) => {
           where: { psrwpoid: policy.psrwpoid, psrwaprd: "DC" },
           raw: true,
         });
-        let option = {};
+        let option = {}
         if (type != "L") {
           option.pspflpdt = {
             [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
           };
         }
         let pfls = await psrwdpfl.findAll({
-          where: { psrwaccn: acc.psrwaccn, ...option },
+          where: { psrwaccn: acc.psrwaccn, ...option  },
           raw: true,
         });
         pfls.sort(compare);
@@ -1267,7 +1267,7 @@ exports.generateRewardReport = async (req, res) => {
           obj.psrwmuid = member.psrwmuid;
           obj.psrwmbnm = member.psrwmbnm;
           obj.psrwpoid = policy.psrwpoid;
-          obj.createdAt = await common.formatDate(policy.createdAt, "-");
+          obj.createdAt = await common.formatDate(policy.createdAt,'-');
           if (policy && policy.psrwhoid) {
             let policyHolder = await psrwdmbr.findOne({
               where: { psrwmuid: policy.psrwhoid },
@@ -1281,8 +1281,8 @@ exports.generateRewardReport = async (req, res) => {
           }
           if (policy && policy.psrwaveh) {
             obj.psrwaveh = policy.psrwaveh;
-          } else {
-            obj.psrwaveh = "";
+          }else{
+            obj.psrwaveh = ""
           }
           if (policy && policy.psrwduid) {
             let driver = await psrwdmbr.findOne({
@@ -1330,14 +1330,14 @@ exports.generateRewardReport = async (req, res) => {
           where: { psrwpoid: policy.psrwpoid, psrwaprd: "SC" },
           raw: true,
         });
-        let option = {};
+        let option = {}
         if (type != "L") {
           option.pspflpdt = {
             [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
           };
         }
         let pfls = await psrwdpfl.findAll({
-          where: { psrwaccn: acc.psrwaccn, ...option },
+          where: { psrwaccn: acc.psrwaccn, ...option  },
           raw: true,
         });
         pfls.sort(compare);
@@ -1347,7 +1347,7 @@ exports.generateRewardReport = async (req, res) => {
           obj.psrwmuid = member.psrwmuid;
           obj.psrwmbnm = member.psrwmbnm;
           obj.psrwpoid = policy.psrwpoid;
-          obj.createdAt = await common.formatDate(policy.createdAt, "-");
+          obj.createdAt = await common.formatDate(policy.createdAt,'-');
           if (policy && policy.psrwhoid) {
             let policyHolder = await psrwdmbr.findOne({
               where: { psrwmuid: policy.psrwhoid },
@@ -1361,8 +1361,8 @@ exports.generateRewardReport = async (req, res) => {
           }
           if (policy && policy.psrwaveh) {
             obj.psrwaveh = policy.psrwaveh;
-          } else {
-            obj.psrwaveh = "";
+          }else{
+            obj.psrwaveh = ""
           }
           if (policy && policy.psrwduid) {
             let driver = await psrwdmbr.findOne({
@@ -1619,6 +1619,32 @@ exports.generateRewardReport = async (req, res) => {
         }
       }
     }
+  }else if (rpt_type == "PROMO") {
+    let promos = await psrwprcp.findAll({ raw: true, order: ["psprccde"] });
+    for (var i = 0; i < promos.length; i++) {
+      if (type != "L") {
+        option.psprcefd = {
+          [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
+        };
+      }
+      let promo = promos[i];
+      let obj = {}
+      obj.psprccde = promo.psprccde 
+      obj.psprcdsc = promo.psprcdsc 
+      obj.psprcrlc = promo.psprcrlc 
+        let utilisation = await psprccde.findAll({
+          attributes: [
+            [sequelize.fn('sum', sequelize.col('amount')), 'total_amount'],
+          ],
+          where:{psprccde:promo.psprccde},
+          group: ['psprccde'],
+          raw: true
+        });
+      
+      obj.utilisation = utilisation 
+      obj.psprcefd = await formatDate(obj.psprcefd)
+      obj.psprcexp = await formatDate(obj.psprcexp)
+    }
   }
 
   let newRows = [];
@@ -1686,7 +1712,6 @@ exports.generateRewardReport = async (req, res) => {
       obj.pstrxamt = await common.format_number(obj.pstrxamt);
       // console.log("obj.pstrxdat>>>>>>>>",obj.pstrxdat)
       obj.pstrxdat = await formatDateTime(obj.pstrxdat);
-
       // console.log("obj.pstrxdat222>>>>>>>>",obj.pstrxdat)
     } else if (rpt_type == "TRX") {
     } else if (rpt_type === "MBR") {
@@ -1744,7 +1769,7 @@ exports.generateRewardReport = async (req, res) => {
       { id: "nonCashableEndBal", title: "Non-Cashable End Bal" },
       { id: "pstrxurb", title: "Non-Cashable Unearned" },
     ];
-  } else if (rpt_type == "UC") {
+  }else if(rpt_type=="UC"){
     header = [
       { id: "psrwmuid", title: "Membership ID" },
       { id: "psrwmbnm", title: "Member Name" },
@@ -1767,7 +1792,8 @@ exports.generateRewardReport = async (req, res) => {
       { id: "pspflapa", title: "AVG Paid" },
       { id: "pspfllen", title: "UC Earned" },
     ];
-  } else if (rpt_type == "DC") {
+  
+  }else if(rpt_type=="DC"){
     header = [
       { id: "psrwmuid", title: "Membership ID" },
       { id: "psrwmbnm", title: "Member Name" },
@@ -1794,7 +1820,7 @@ exports.generateRewardReport = async (req, res) => {
       { id: "pspfldsr", title: "DC %" },
       { id: "pspfldse", title: "DC Earned" },
     ];
-  } else if (rpt_type == "SC") {
+  }else if(rpt_type=="SC"){
     header = [
       { id: "psrwmuid", title: "Membership ID" },
       { id: "psrwmbnm", title: "Member Name" },
@@ -1844,6 +1870,15 @@ exports.generateRewardReport = async (req, res) => {
       { id: "referrer_earned", title: "Total Friend Credit Referrer Amount" },
       { id: "referee_earned", title: "Total Friend Credit Referred Amount" },
      ];
+  } else if (rpt_type == "PROMO") {
+    header = [
+      { id: "psprccde", title: "Promo Code" },
+      { id: "psprcdsc", title: "Promo Description" },
+      { id: "psprcrlc", title: "Total" },
+      { id: "utilisation", title: "Utilisation" },
+      { id: "psprcefd", title: "Promote Period" },
+      { id: "psprcexp", title: "Campaign Ends" },
+      ];
   } 
 
   let report_type = "";
@@ -1885,7 +1920,9 @@ exports.generateRewardReport = async (req, res) => {
     rpt_type == "DC" ||
     rpt_type == "SC" ||
     rpt_type == "ADJ" ||
-    rpt_type == "FC"
+    rpt_type == "FC" ||
+    rpt_type == "PROMO" 
+
   ) {
     report_type = await common.retrieveSpecificGenCodes(
       null,
