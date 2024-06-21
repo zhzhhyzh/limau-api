@@ -32,6 +32,8 @@ const psrwdmbr = db.psrwdmbr;
 const psrwprdp = db.psrwprdp;
 const psrwdpfl = db.psrwdpfl;
 const psrwprcp = db.psrwprcp;
+const psmbrprc = db.psmbrprc;
+const pscmkrqt = db.pscmkrqt;
 // Path Variable
 const RPTPath = config.reportPath;
 
@@ -1219,7 +1221,7 @@ exports.generateRewardReport = async (req, res) => {
             obj.psrwduiddsc = "";
           }
           obj.psrwmphn = policy.psrwmphn;
-          obj.pspflpdt = pfl.pspflpdt;
+          obj.pspflpdt = await formatDate( pfl.pspflpdt);
           obj.pspflpdy = pfl.pspflpdy;
           obj.pspfladp = pfl.pspfladp;
           obj.pspfludy = pfl.pspfludy;
@@ -1295,7 +1297,7 @@ exports.generateRewardReport = async (req, res) => {
             obj.psrwduiddsc = "";
           }
           obj.psrwmphn = policy.psrwmphn;
-          obj.pspflpdt = pfl.pspflpdt;
+          obj.pspflpdt = await formatDate( pfl.pspflpdt);
           obj.pspflpdy = pfl.pspflpdy;
           obj.pspfladp = pfl.pspfladp;
           obj.pspfludy = pfl.pspfludy;
@@ -1375,7 +1377,7 @@ exports.generateRewardReport = async (req, res) => {
             obj.psrwduiddsc = "";
           }
           obj.psrwmphn = policy.psrwmphn;
-          obj.pspflpdt = pfl.pspflpdt;
+          obj.pspflpdt = await formatDate( pfl.pspflpdt);
           obj.pspflpdy = pfl.pspflpdy;
           obj.pspfladp = pfl.pspfladp;
           obj.pspfludy = pfl.pspfludy;
@@ -1535,9 +1537,9 @@ exports.generateRewardReport = async (req, res) => {
 
           let cmkrqt = await pscmkrqt.findOne({
             where: {
-              psrqtrfn: {
+              psrqtkey: {
                 [Op.like]:
-                  "%" + 'pstrxref\\":\\"' + transaction[i].pstrxref + "%",
+                  "%" + 'pstrxref\\":\\"' + transaction.pstrxref + "%",
               },
             },
             raw: true,
@@ -1553,8 +1555,9 @@ exports.generateRewardReport = async (req, res) => {
           rows.push(obj);
         }
 
-        rows.push({});
       }
+      rows.push({});
+
     }
   } else if (rpt_type == "FC") {
     let members = await psrwdmbr.findAll({ raw: true, order: ["psrwmuid"] });
@@ -1622,6 +1625,7 @@ exports.generateRewardReport = async (req, res) => {
   }else if (rpt_type == "PROMO") {
     let promos = await psrwprcp.findAll({ raw: true, order: ["psprccde"] });
     for (var i = 0; i < promos.length; i++) {
+      let option = {}
       if (type != "L") {
         option.psprcefd = {
           [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
@@ -1632,19 +1636,20 @@ exports.generateRewardReport = async (req, res) => {
       obj.psprccde = promo.psprccde 
       obj.psprcdsc = promo.psprcdsc 
       obj.psprcrlc = promo.psprcrlc 
-        let utilisation = await psprccde.findAll({
-          attributes: [
-            [sequelize.fn('sum', sequelize.col('amount')), 'total_amount'],
-          ],
-          where:{psprccde:promo.psprccde},
-          group: ['psprccde'],
-          raw: true
-        });
+        let utilisation = await psmbrprc.sum(
+        'psprcram',{
+          where:{psprccde:promo.psprccde,psprcrst:"CMP"},
+          }
+        );
       
-      obj.utilisation = utilisation 
-      obj.psprcefd = await formatDate(obj.psprcefd)
-      obj.psprcexp = await formatDate(obj.psprcexp)
+      obj.utilisation = utilisation   ? utilisation :0
+      obj.psprcefd = await formatDate(promo.psprcefd)
+      obj.psprcexp = await formatDate(promo.psprcexp)
+
+      rows.push(obj)
     }
+
+  
   }
 
   let newRows = [];
