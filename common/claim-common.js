@@ -29,7 +29,7 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
     // };
 
     let get_claim_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_claim_with_policyversionid.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_with_policyversionid.url;
     get_claim_url = get_claim_url.replace("{{policyversionid}}", policyVersionId);
 
     let claimInfo = await common

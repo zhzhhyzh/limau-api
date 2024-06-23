@@ -40,7 +40,7 @@ exports.list_attachment = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
-    let get_attachment_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_attachment_list.url;
+    let get_attachment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_attachment_list.url;
     get_attachment_url = get_attachment_url.replace("{{policyVersionID}}", version_id);
 
     let attachments = await common.getAPI(get_attachment_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {

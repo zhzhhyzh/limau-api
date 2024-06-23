@@ -35,7 +35,7 @@ exports.request = async (req, res) => {
     }
 
     // Get Policy Information
-    let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+    let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
     policy_url = policy_url.replace("{{versionID}}", version_id);
 
     let policy = await common.getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -45,7 +45,7 @@ exports.request = async (req, res) => {
     if (!policy) return returnError(req, 500, "NORECORDFOUND", res);
 
     // Get Policy Holder Information
-    let holder_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_getUserById.url;
+    let holder_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_getUserById.url;
     holder_url = holder_url.replace("{{partnerID}}", policy.policy.holder.id);
     let holder = await common.getAPI(holder_url, {}, headers_i2go, req.user.psusrunm, "C", true).catch(err => {
         console.log("Get Policy Holder Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -53,7 +53,7 @@ exports.request = async (req, res) => {
     });
 
     // Get Item Information
-    let vehicle_url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+    let vehicle_url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
     vehicle_url = vehicle_url.replace('{{vehicle}}', policy.items[0].id);
 
     await common.getAPI(vehicle_url, {}, headers_i2go, req.user.psusrunm, 'C', true).then(async (resp) => {

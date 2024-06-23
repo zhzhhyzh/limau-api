@@ -74,7 +74,7 @@ exports.earmark_balance = async (req, res) => {
     }
 
     // Get Order 
-    let get_pricing_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_quotation_price.url;
+    let get_pricing_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_quotation_price.url;
     get_pricing_url = get_pricing_url.replace("{{incompleteOrderID}}", order_id);
     let order = await common.getAPI(get_pricing_url, {}, headers_i2go, member.psmbruid, "C", true).catch(err => {
         return "";

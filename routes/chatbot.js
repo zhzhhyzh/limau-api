@@ -9,7 +9,7 @@ const chatbot = require("../controllers/chatbot-controller");
 // @route   POST api/chatbot/generate
 // @desc    Generate a chatbot session
 // @access  Private
-router.post("/generate", chatbot.generate);
+router.post("/generate", authenticateRoute, chatbot.generate);
 
 
 module.exports = router;

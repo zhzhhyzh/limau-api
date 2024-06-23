@@ -50,7 +50,7 @@ exports.list_main_driver = async (req, res) => {
 
   // Get List of Related BPs
   let bps_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_list.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
   bps_url = bps_url.replace("{{versionID}}", version_id);
   bps_url = bps_url.replace("{{relationID}}", "");
 
@@ -93,7 +93,7 @@ exports.list_main_driver = async (req, res) => {
   }
 
   let get_relationship_types =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
   get_relationship_types = get_relationship_types.replace("{{RELATION}}", "");
 
   let relationships = await common.getAPI(
@@ -198,7 +198,7 @@ exports.default_main_driver = async (req, res) => {
 
     await common
       .postAPI(
-        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
         body_relation,
         headers_i2go,
         req.user.psmbruid,
@@ -316,7 +316,7 @@ exports.add_main_driver = async (req, res) => {
   let self_assignation = false;
   if (partner_id && !_.isEmpty(partner_id)) {
     // Find BP
-    let get_bp_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_detail_specific.url;
+    let get_bp_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_detail_specific.url;
     get_bp_url = get_bp_url.replace("{{partnerID}}", partner_id);
     let bp = await common.getAPI(get_bp_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
       return "";
@@ -454,7 +454,7 @@ exports.add_main_driver = async (req, res) => {
 
     // Create BP
     let create_bp_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_regUser.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_regUser.url;
 
     let resp = await common
       .postAPI(create_bp_url, body, headers_i2go, req.user.psmbruid, "C")
@@ -503,7 +503,7 @@ exports.add_main_driver = async (req, res) => {
 
     await common
       .postAPI(
-        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
         body_relation,
         headers_i2go,
         req.user.psmbruid,
@@ -645,7 +645,7 @@ exports.change_main_driver = async (req, res) => {
 
   await common
     .postAPI(
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
       body_relation,
       headers_i2go,
       req.user.psmbruid,
@@ -767,7 +767,7 @@ exports.search_driver = async (req, res) => {
   if (!emailAddress || _.isEmpty(emailAddress)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
   let encoded_email = encodeURIComponent(emailAddress);
-  let get_bp_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_getUserByEmail.url;
+  let get_bp_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_getUserByEmail.url;
   get_bp_url = get_bp_url.replace("{{emailAddr}}", encoded_email);
   let bp = await common.getAPI(get_bp_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
     return "";
@@ -862,7 +862,7 @@ async function updVehicle_field(
 function get_main_driver(version_id, headers_i2go, member_id) {
   return new Promise(async (resolve, reject) => {
     // Get Main Driver Type UID
-    let main_type_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+    let main_type_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
     main_type_url = main_type_url.replace("{{RELATION}}", "MAINDRV");
 
     let main_type_id = await common.getAPI(main_type_url, {}, headers_i2go, member_id, "C", true);
@@ -871,7 +871,7 @@ function get_main_driver(version_id, headers_i2go, member_id) {
 
     if (main_type_id && !_.isEmpty(main_type_id)) {
       // Get Drivers
-      let get_drivers_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_list.url;
+      let get_drivers_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
       get_drivers_url = get_drivers_url.replace("{{versionID}}", version_id);
       get_drivers_url = get_drivers_url.replace("{{relationID}}", main_type_id);
       let drivers = await common.getAPI(get_drivers_url, {}, headers_i2go, member_id, "C", true);
