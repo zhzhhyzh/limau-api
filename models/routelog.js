@@ -61,6 +61,11 @@ module.exports = (sequelize, Sequelize) => {
             type: Sequelize.STRING(10),
             defaultValue: "GET"
             // Log API Mode (GET, POST, DELETE, PATCH)
+        },
+        logatype: {
+            type: Sequelize.STRING(50),
+            defaultValue: "OUTGOING"
+            // Log API Type (OUTGOING / INCOMING)
         }
     }, { freezeTableName: true },
         {
