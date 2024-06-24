@@ -870,7 +870,7 @@ async function appendStart(req, filename, date, type, deliveryType = "") {
     });
 }
 
-async function writeLog(hostname, url, caller, party, type, body, header) {
+async function writeLog(hostname, url, caller, party, type, body, header, mode) {
   return new Promise(async (resolve, reject) => {
     let ref = uuidv4();
     try {
@@ -881,12 +881,13 @@ async function writeLog(hostname, url, caller, party, type, body, header) {
           logapinm: url,
           logerrcd: "",
           logerrds: "",
-          logheadr: header,
+          logheadr: JSON.stringify(header),
           logincom: type == "T" ? JSON.stringify(body) : "",
           logoutgg: type == "T" ? "" : JSON.stringify(body),
           logcallr: caller && !_.isEmpty(caller) ? caller : "",
           logparty: party,
           logctype: type,
+          logamode: mode ? mode : "GET"
         })
         .then(() => {
           return resolve(ref);
@@ -902,7 +903,7 @@ async function writeLog(hostname, url, caller, party, type, body, header) {
   });
 }
 
-async function writeIncomingLog(ref, url, body, status, error, errdsc, type, caller, party, header) {
+async function writeIncomingLog(ref, url, body, status, error, errdsc, type, caller, party, header, mode) {
   return new Promise(async (resolve, reject) => {
     try {
       routelog
@@ -917,7 +918,8 @@ async function writeIncomingLog(ref, url, body, status, error, errdsc, type, cal
           logcallr: caller && !_.isEmpty(caller) ? caller : "",
           logparty: party,
           logctype: type,
-          logstats: status
+          logstats: status,
+          logamode: mode ? mode : "GET"
         }).then(() => {
           return resolve(true);
         }).catch((err) => {
@@ -1016,6 +1018,11 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
 
 async function postAPI(url, body, header, caller, callerType, method) {
   return new Promise(async (resolve, reject) => {
+    let api_mode = "POST";
+    if (method && method == 'U') api_mode = 'PUT';
+    else if (method && method == 'D') api_mode = 'DELETE';
+    else if (method && method == 'A') api_mode = 'PATCH';
+
     // Write Outgoing Log
     let ref = await writeLog(
       "hostname",
@@ -1023,7 +1030,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
       caller,
       callerType,
       "C",
-      body, header
+      body, header, api_mode
     ).catch(async (err) => {
       //Write Log Error
       logging("ERR", err);
@@ -1064,19 +1071,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
           })
           .catch(async (err) => {
             if (ref)
-              await updateLog(
-                err.response.Status,
-                ref,
-                err.response.Result
-                  ? JSON.stringify(err.response.Result)
-                  : err.response.data
-                    ? JSON.stringify(err.response.data)
-                    : "",
-                err.response.Errors && err.response.Errors.length > 0
-                  ? "APIERROR"
+              await writeIncomingLog(ref, url, response.Result
+                ? JSON.stringify(response.Result)
+                : response.data
+                  ? JSON.stringify(response.data)
                   : "",
-                err.response.Errors ? err.response.Errors : "",
-                "C"
+                response.Status,
+                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
+                response.Errors ? response.Errors : "",
+                "C", caller, callerType, header, "PUT"
               );
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Put :" + url);
             return reject(err);
@@ -1098,17 +1101,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
             response = response.data;
             // Write Response Log
             if (ref)
-              await updateLog(
+              await writeIncomingLog(ref, url, response.Result
+                ? JSON.stringify(response.Result)
+                : response.data
+                  ? JSON.stringify(response.data)
+                  : "",
                 response.Status,
-                ref,
-                response.Result
-                  ? JSON.stringify(response.Result)
-                  : response.data
-                    ? JSON.stringify(response.data)
-                    : "",
                 response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
                 response.Errors ? response.Errors : "",
-                "C"
+                "C", caller, callerType, header, "PATCH"
               );
             logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Patch :" + url);
             return resolve(response);
@@ -1149,18 +1150,17 @@ async function postAPI(url, body, header, caller, callerType, method) {
             response = response.data;
             // Write Response Log
             if (ref)
-              await writeLog(
+              await writeIncomingLog(ref, url, response.Result
+                ? JSON.stringify(response.Result)
+                : response.data
+                  ? JSON.stringify(response.data)
+                  : "",
                 response.Status,
-                ref,
-                response.Result
-                  ? JSON.stringify(response.Result)
-                  : response.data
-                    ? JSON.stringify(response.data)
-                    : "",
                 response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
                 response.Errors ? response.Errors : "",
-                "C"
+                "C", caller, callerType, header, "DELETE"
               );
+
             logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Delete :" + url);
             return resolve(response);
           })
@@ -1194,7 +1194,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
               response.Status,
               response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
               response.Errors ? response.Errors : "",
-              "C", caller, callerType, header
+              "C", caller, callerType, header, "POST"
             );
 
           logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Post :" + url);
