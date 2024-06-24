@@ -56,6 +56,11 @@ module.exports = (sequelize, Sequelize) => {
             type: Sequelize.DATE,
             defaultValue: new Date()
             // API Call Date
+        },
+        logamode: {
+            type: Sequelize.STRING(10),
+            defaultValue: "GET"
+            // Log API Mode (GET, POST, DELETE, PATCH)
         }
     }, { freezeTableName: true },
         {
