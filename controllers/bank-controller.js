@@ -220,3 +220,26 @@ exports.delete_account = async (req, res) => {
     if (!created || _.isEmpty(created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
     else return returnSuccessMessage(req, 200, "RECORDDELETED", res);
 }
+
+exports.bank_list = async (req, res) => {
+    let member = await psmbrprf.findOne({
+        where: {
+            psmbruid: req.user.psmbruid
+        }, raw: true
+    });
+    if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+    const headers_i2go = {
+        "Content-Type": 'application/json',
+        "Authorization": 'i2go-id ' + member.psmbrptk
+    }
+
+    let get_bank_list_url = process.env.I2GO_BASE_URL + i2goConfig.i2go_bank_name.url;
+
+    let banks = await common.getAPI(get_bank_list_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
+        console.log("Delete Bank Account Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+        return [];
+    });
+
+    return returnSuccess(200, banks, res);
+}
