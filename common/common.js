@@ -909,7 +909,7 @@ async function writeIncomingLog(ref, url, body, status, error, errdsc, type, cal
         .create({
           logrefnm: ref,
           logapinm: url,
-          logheadr: header,
+          logheadr: JSON.stringify(header),
           logerrcd: error && !_.isEmpty(error) ? error : "",
           logerrds: errdsc && !_.isEmpty(errdsc) ? JSON.stringify(errdsc) : "",
           logincom: type == "T" ? JSON.stringify(body) : "",
@@ -1136,7 +1136,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
         logging("ROUTING", "Request [" + new Date().toLocaleString() + "] Delete :" + url);
         // Delete Request
         await axios
-          .delete(url, body, {
+          .delete(url, {
             headers: header
               ? header
               : {
@@ -1173,7 +1173,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
       logging("ROUTING", "Request [" + new Date().toLocaleString() + "] Post :" + url);
       // Trigger Post Request
       await axios
-        .post(url, {
+        .post(url, body, {
           headers: header
             ? header
             : {
