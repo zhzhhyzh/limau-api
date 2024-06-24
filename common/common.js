@@ -870,7 +870,7 @@ async function appendStart(req, filename, date, type, deliveryType = "") {
     });
 }
 
-async function writeLog(hostname, url, caller, party, type, body) {
+async function writeLog(hostname, url, caller, party, type, body, header) {
   return new Promise(async (resolve, reject) => {
     let ref = uuidv4();
     try {
@@ -881,6 +881,7 @@ async function writeLog(hostname, url, caller, party, type, body) {
           logapinm: url,
           logerrcd: "",
           logerrds: "",
+          logheadr: header,
           logincom: type == "T" ? JSON.stringify(body) : "",
           logoutgg: type == "T" ? "" : JSON.stringify(body),
           logcallr: caller && !_.isEmpty(caller) ? caller : "",
@@ -895,6 +896,34 @@ async function writeLog(hostname, url, caller, party, type, body) {
           logging("ERR", err);
           return reject(err);
         });
+    } catch (err) {
+      return reject(err);
+    }
+  });
+}
+
+async function writeIncomingLog(ref, url, body, status, error, errdsc, type, caller, party, header) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      routelog
+        .create({
+          logrefnm: ref,
+          logapinm: url,
+          logheadr: header,
+          logerrcd: error && !_.isEmpty(error) ? error : "",
+          logerrds: errdsc && !_.isEmpty(errdsc) ? JSON.stringify(errdsc) : "",
+          logincom: type == "T" ? JSON.stringify(body) : "",
+          logoutgg: type == "T" ? "" : JSON.stringify(body),
+          logcallr: caller && !_.isEmpty(caller) ? caller : "",
+          logparty: party,
+          logctype: type,
+          logstats: status
+        }).then(() => {
+          return resolve(true);
+        }).catch((err) => {
+          return reject(err);
+        })
+
     } catch (err) {
       return reject(err);
     }
@@ -946,7 +975,7 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
         caller,
         callerType,
         "C",
-        body
+        body, header
       ).catch(async (err) => {
         //Write Log Error
         logging("ERR", err);
@@ -994,7 +1023,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
       caller,
       callerType,
       "C",
-      body
+      body, header
     ).catch(async (err) => {
       //Write Log Error
       logging("ERR", err);
@@ -1120,7 +1149,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
             response = response.data;
             // Write Response Log
             if (ref)
-              await updateLog(
+              await writeLog(
                 response.Status,
                 ref,
                 response.Result
@@ -1157,17 +1186,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
           response = response.data;
           // Write Response Log
           if (ref)
-            await updateLog(
+            await writeIncomingLog(ref, url, response.Result
+              ? JSON.stringify(response.Result)
+              : response.data
+                ? JSON.stringify(response.data)
+                : "",
               response.Status,
-              ref,
-              response.Result
-                ? JSON.stringify(response.Result)
-                : response.data
-                  ? JSON.stringify(response.data)
-                  : "",
               response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
               response.Errors ? response.Errors : "",
-              "C"
+              "C", caller, callerType, header
             );
 
           logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Post :" + url);
@@ -4201,5 +4228,6 @@ module.exports = {
   extractFilesFromZip,
   csvParse,
   getTemplateInformation,
-  filterByNotificationPermission
+  filterByNotificationPermission,
+  writeIncomingLog
 };
