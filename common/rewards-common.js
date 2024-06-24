@@ -536,7 +536,7 @@ async function credit_transaction(member_id, account_number, trx_code, trx_amoun
         }
 
         // Check if need to deduct pending expiry transaction
-        if (redp_trx_ref.length > 0) {
+        if (redp_trx_ref && redp_trx_ref.length > 0) {
           for (var i = 0; i < redp_trx_ref.length; i++) {
             let obj = redp_trx_ref[i];
 
@@ -2167,7 +2167,6 @@ function get_cashable_account_with_balance(policy_id) {
     let newRows = [];
     for (var i = 0; i < accounts.length; i++) {
       let acc = accounts[i];
-      balance = balance + parseFloat(acc.psrwacbl);
       newRows.push({
         account_number: acc.psrwaccn, account_balance: acc.psrwacbl
       })
