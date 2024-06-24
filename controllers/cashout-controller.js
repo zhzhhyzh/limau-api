@@ -191,7 +191,7 @@ exports.list_request = async (req, res) => {
         },
         order: [['pscshrqd', 'DESC']],
         raw: true,
-        attributes: ['pscshref', 'psrwmuid', 'psrwpoid', 'pscshrqd', 'pscshrqs', 'pscshapv', 'pscshrmk']
+        attributes: ['pscshref', 'psrwmuid', 'psrwpoid', 'pscshrqd', 'pscshrqs', 'pscshapv', 'pscshrmk', 'pscshamt']
     });
 
     let newRows = [];
@@ -217,7 +217,8 @@ exports.list_request = async (req, res) => {
                 "request_status": obj.pscshrqs,
                 "request_status_description": status_desc,
                 "approver": obj.pscshapv,
-                "approver_remarks": obj.pscshrmk
+                "approver_remarks": obj.pscshrmk,
+                "withdraw_amount": obj.pscshamt
             })
         }
     }
