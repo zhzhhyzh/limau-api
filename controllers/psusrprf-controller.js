@@ -2729,7 +2729,7 @@ exports.request_login = async (req, res) => {
     });
     if (!user || user.psusrtyp != 'MBR') return returnError(req, 400, { email: "USERNOTFOUND" }, res);
     else if (username == 'demouser@33digitec.com') {
-        return returnSuccessMessage(200, "EMAILSENT", res);
+        return returnSuccessMessage(req, 200, "EMAILSENT", res);
     }
     else {
         // Send OTP
@@ -2787,8 +2787,8 @@ exports.verify_login = async (req, res) => {
     if (!otp || _.isEmpty(otp)) return returnError(req, 400, { otp: "FIELDISREQUIRED" }, res);
 
     let verify = await common.verify_otp(req, username, "LOG", otp).catch(err => {
-        console.log("Error Verifying OTP", err);
-        return returnError(req, 500, err, res);
+        //console.log("Error Verifying OTP", err);
+        return false;//return returnError(req, 500, err, res);
     });
 
     if (verify || (username == 'demouser@33digitec.com' && (otp == "33333" || otp == 33333))) {
@@ -2934,7 +2934,8 @@ exports.verify_login = async (req, res) => {
                 return returnSuccess(200, { token: "Bearer " + token }, res);
             });
 
-    } else return returnError(req, 500, "VERIFICATIONNOTPERF", res);
+    } else if (!verify) return returnError(req, 500, "INVALIDOTP", res)
+    else return returnError(req, 500, "VERIFICATIONNOTPERF", res);
 }
 
 // Internal Function
