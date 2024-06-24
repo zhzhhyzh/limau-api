@@ -144,7 +144,7 @@ exports.request_cashout = async (req, res) => {
     balance = parseFloat(balance);
     if (_.isNaN(balance)) balance = 0;
 
-    if (!balance || balance >= 0) return returnError(req, 400, { withdraw_amount: "INSUFFICIENTBALANCE" }, res);
+    if (!balance || balance <= 0) return returnError(req, 400, { withdraw_amount: "INSUFFICIENTBALANCE" }, res);
     else {
         let reference = uuidv4();
 
