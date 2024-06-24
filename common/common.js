@@ -2115,8 +2115,8 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
             if (quotationFlag) {
               let SQL_QUO_Columns = "* ";
               let SQL_QUO_From =
-                "FROM igquomas ";
-              let SQL_QUO_Where = "WHERE igquosts IN ('Quoted', 'Incomplete', 'Referral', 'Referral Approved', 'MTA Approved') ";
+                "FROM igquomas A LEFT JOIN igcifmas B ON A.igcfuuid = B.igcfuuid LEFT JOIN igpolmas C ON A.igpluuid = C.igpluuid ";
+              let SQL_QUO_Where = "WHERE A.igquosts IN ('Quoted', 'Incomplete', 'Referral', 'Referral Approved', 'MTA Approved') ";
               for (var i = 0; i < rulesHeaderArray.length; i++) {
                 let headerObj = rulesHeaderArray[i];
                 //Retrieve file name
@@ -2150,7 +2150,7 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                     if (quotationRulesString === "") {
                       if (beforeDayFlag) {
                         quotationRulesString =
-                          "DATEDIFF(" +
+                          "DATEDIFF(A." +
                           ruleObj.field +
                           ", Now()) = " +
                           "'" +
@@ -2158,7 +2158,7 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                           "' ";
                       } else if (dateFlag) {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           " = " +
                           "'" +
@@ -2166,17 +2166,17 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                           "' ";
                       } else if (notEqualFlag) {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           " != " + "'" + ruleObj.value + "' ";
                       } else if (equalBoolean) {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           " = " + (ruleObj.value == "Y" ? "true" : "false") + " ";
                       } else {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           (ruleObj.value.indexOf("%") !== -1
                             ? " LIKE "
@@ -2190,7 +2190,7 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                         quotationRulesString +=
                           ruleObj.condition +
                           " " +
-                          "DATEDIFF(" +
+                          "DATEDIFF(A." +
                           ruleObj.field +
                           ", Now()) = " +
                           ruleObj.value +
@@ -2198,25 +2198,25 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                       } else if (dateFlag) {
                         quotationRulesString +=
                           ruleObj.condition +
-                          " " +
+                          " A." +
                           ruleObj.field +
                           " = '" +
                           ruleObj.value +
                           "' ";
                       } else if (notEqualFlag) {
                         quotationRulesString += ruleObj.condition +
-                          "" +
+                          " A." +
                           ruleObj.field +
                           " != " + "'" + ruleObj.value + "' ";
                       } else if (equalBoolean) {
                         quotationRulesString += ruleObj.condition +
-                          "" +
+                          " A." +
                           ruleObj.field +
                           " = " + (ruleObj.value == "Y" ? "true" : "false") + " ";
                       } else {
                         quotationRulesString +=
                           ruleObj.condition +
-                          " " +
+                          " A." +
                           ruleObj.field +
                           (ruleObj.value.indexOf("%") !== -1
                             ? " LIKE "
@@ -2250,12 +2250,14 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
             let finalRows = [];
             if (rows.length > 0) {
               for (var i = 0; i < rows.length; i++) {
+                rows[i].recordType = "policy";
                 finalRows.push(rows[i]);
               }
             }
 
             if (quotationRows.length > 0) {
               for (var i = 0; i < quotationRows.length; i++) {
+                quotationRows[i].recordType = "quotation";
                 finalRows.push(quotationRows[i]);
               }
             }
@@ -2840,9 +2842,11 @@ async function formatPushRecvContent(receiver, template, incoming, payload) {
 
       let receiver_sid = [];
       let receiver_uid = [];
+      let receiver_email = [];
       for (var j = 0; j < receivers.length; j++) {
         receiver_sid.push(receivers[j].to);
         receiver_uid.push(receivers[j].uid);
+        receiver_email.push(receivers[j].email);
       }
       obj.receivers = receiver_sid;
 
@@ -2944,7 +2948,8 @@ async function formatPushRecvContent(receiver, template, incoming, payload) {
         type: template.psmsptyp,
         pskeybdy: template.pskeybdy,
         msgUrl: obj.psmsgurl,
-        attachment: obj.attachments
+        attachment: obj.attachments,
+        email: receiver_email
       });
     }
 
@@ -3102,10 +3107,19 @@ async function osSendPush(
     try {
       let receiverObj = receiver_object;
       let filteredReceiverObj = [];
-      filteredReceiverObj = await filterByNotificationPermission(receiverObj, notCategory);
-      if (filteredReceiverObj.length < 1) {
-        console.log("No Recipient Found");
-        return resolve(true);
+
+      if (
+        notCategory != "" && notCategory != "CLM" &&
+        notCategory != "GNR" && notCategory != "ONP" &&
+        notCategory != "POL" && notCategory != "SYP"
+      ) {
+        filteredReceiverObj = await filterByNotificationPermission(receiverObj, notCategory);
+        if (filteredReceiverObj.length < 1) {
+          console.log("No Recipient Found");
+          return resolve(true);
+        }
+      } else{
+        filteredReceiverObj = receiverObj;
       }
 
       // Get Channel
@@ -3360,9 +3374,10 @@ async function formatReceiver(email, channel) {
               to: channel == "PSH" ? member.psmbrsid : member.psmbreml,
               pref_lang: member.psmbrpln,
               uid: member.psmbruid,
+              email: member.psmbreml
             });
           } else {
-            not_found.push({ to: obj, pref_lang: "1", uid: "" });
+            not_found.push({ to: obj, pref_lang: "1", uid: "", email: channel == "PSH" ? "" : obj });
           }
         }
 

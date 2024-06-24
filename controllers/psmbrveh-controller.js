@@ -77,7 +77,7 @@ exports.list = async (req, res) => {
             let obj = rows[i];
 
             // Get Vehicle from i2go
-            let vehicle_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_detail.url;
+            let vehicle_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_detail.url;
             vehicle_path = vehicle_path.replace("{{vehicle}}", obj.psmbrvid);
 
             let vehicle_information = await common.getAPI(vehicle_path, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -128,7 +128,7 @@ exports.list = async (req, res) => {
                     // Format Order
                     if (obj.psvehrat == "Y" && !_.isEmpty(obj.psmbriid)) {
                         // Get order information from i2go
-                        let order_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+                        let order_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
                         order_path = order_path.replace("{{incompleteOrderID}}", obj.psmbriid);
 
                         let order_information = await common.getAPI(order_path, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -168,7 +168,7 @@ exports.list = async (req, res) => {
     }
 
     // Old Codes
-    // let url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_list.url;
+    // let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_list.url;
     // url = url.replace('{{user}}', req.user.psmbrpid);
     // await common.getAPI(url, {}, headers_i2go, req.user.psusrunm, 'C').then(async (resp) => {
     //     if (resp) {
@@ -297,7 +297,7 @@ exports.list_quot = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
-    let url = i2goConfig.i2go_base.url + i2goConfig.i2go_quotation_list.url;
+    let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_quotation_list.url;
     await common.getAPI(url, {}, headers_i2go, req.user.psusrunm, 'C').then(async (resp) => {
         if (resp) {
             let vehicles = [];
@@ -437,7 +437,7 @@ exports.list_current_vehicles = async (req, res) => {
             let obj = rows[i];
 
             // Get Vehicle from i2go
-            let vehicle_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_detail.url;
+            let vehicle_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_detail.url;
             vehicle_path = vehicle_path.replace("{{vehicle}}", obj.psmbrvid);
 
             let vehicle_information = await common.getAPI(vehicle_path, {}, headers_i2go, member.psmbruid, "C").catch(err => {
@@ -488,7 +488,7 @@ exports.list_current_vehicles = async (req, res) => {
                     // Format Order
                     if (obj.psvehrat == "Y" && !_.isEmpty(obj.psmbriid)) {
                         // Get order information from i2go
-                        let order_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+                        let order_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
                         order_path = order_path.replace("{{incompleteOrderID}}", obj.psmbriid);
 
                         let order_information = await common.getAPI(order_path, {}, headers_i2go, member.psmbruid, "C").catch(err => {
@@ -528,7 +528,7 @@ exports.list_current_vehicles = async (req, res) => {
     }
 
     // Old Codes
-    // let url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_list.url;
+    // let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_list.url;
     // url = url.replace('{{user}}', req.user.psmbrpid);
     // await common.getAPI(url, {}, headers_i2go, req.user.psusrunm, 'C').then(async (resp) => {
     //     if (resp) {
@@ -667,7 +667,7 @@ exports.findOne = async (req, res) => {
             return returnError(req, 500, "NORECORDFOUND", res);
         }
 
-        let url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+        let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
         url = url.replace('{{vehicle}}', req.query.id);
         await common.getAPI(url, {}, headers_i2go, req.user.psusrunm, 'C', true).then(async (resp) => {
             if (resp) {
@@ -707,7 +707,7 @@ exports.findOne = async (req, res) => {
                 // Format Order
                 if (veh.psvehrat == "Y" && !_.isEmpty(veh.psmbriid)) {
                     // Get order information from i2go
-                    let order_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+                    let order_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
                     order_path = order_path.replace("{{incompleteOrderID}}", veh.psmbriid);
 
                     let order_information = await common.getAPI(order_path, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -740,7 +740,7 @@ exports.findOne = async (req, res) => {
 
                         if (order_information.progress == 100) {
                             // Get Policy Version
-                            // let version_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+                            // let version_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
                             // version_url = version_url.replace("{{versionID}}", order_information.policyVersion);
                             // version_url = version_url.replace("/?expand=policy", "");
 
@@ -922,7 +922,7 @@ exports.findQuotation = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
-    let quotation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    let quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
     quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
     let quotation = await common.getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
         console.log("Main Driver API error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -1262,7 +1262,7 @@ exports.create_step1 = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk//"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
     }
 
-    // let exist = await common.postAPI(i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url, { veh_reg_no: req.body.veh_no }, headers_i2go, req.user.psusrunm, "C");
+    // let exist = await common.postAPI(process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url, { veh_reg_no: req.body.veh_no }, headers_i2go, req.user.psusrunm, "C");
     // console.log("Exists", exist);
     let exist = await psmbrveh.findOne({
         where: {
@@ -1374,7 +1374,7 @@ exports.create_step1 = async (req, res) => {
         }
 
         // 3. Trigger Creation to i2go
-        await common.postAPI(i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_add.url, body_create, headers_i2go, req.user.psusrunm, "C").then(async (resp) => {
+        await common.postAPI(process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_add.url, body_create, headers_i2go, req.user.psusrunm, "C").then(async (resp) => {
             let vehicle_id = resp.self.id;
 
             const t = await connection.sequelize.transaction();
@@ -1388,9 +1388,9 @@ exports.create_step1 = async (req, res) => {
 
             // 5. Create incomplete order
             const body_incomplete = {
-                "product": i2goConfig.i2go_base.url + "/api/v3/product-service/products/" + i2goConfig.i2go_key.product_id + "/",
-                "productPlan": i2goConfig.i2go_base.url + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/",
-                "holder": i2goConfig.i2go_base.url + "/api/v3/business-partner-service/business-partners/" + req.user.psmbrpid + "/",
+                "product": process.env.I2GO_BASE_URL + "/api/v3/product-service/products/" + i2goConfig.i2go_key.product_id + "/",
+                "productPlan": process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/",
+                "holder": process.env.I2GO_BASE_URL + "/api/v3/business-partner-service/business-partners/" + req.user.psmbrpid + "/",
                 "policyTerm": "Yearly",
                 "paymentScheme": "Yearly",
                 "recurrenceScheme": "Yearly",
@@ -1400,9 +1400,9 @@ exports.create_step1 = async (req, res) => {
                 ]
             }
 
-            await common.postAPI(i2goConfig.i2go_base.url + i2goConfig.i2go_incomplete_add.url, body_incomplete, headers_i2go, req.user.psusrunm, "C").then(async (resp2) => {
+            await common.postAPI(process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_add.url, body_incomplete, headers_i2go, req.user.psusrunm, "C").then(async (resp2) => {
                 // 6. Check User Information
-                let bp_path = i2goConfig.i2go_base.url + i2goConfig.i2go_getUser.url;
+                let bp_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_getUser.url;
                 bp_path = bp_path.replace("{{user}}", req.user.psmbrpid);
                 let bp = await common.getAPI(bp_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
                     // console.log("Get Customer Information Error", err);
@@ -1475,7 +1475,7 @@ exports.create_step2 = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
         // Get Vehicle Information (i2go)
-        let get_vehicle_path = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+        let get_vehicle_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
         get_vehicle_path = get_vehicle_path.replace("{{vehicle}}", vehicle_id);
         let vehicle_i2go = await common.getAPI(get_vehicle_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
             // console.log("Get Vehicle Error", res);
@@ -1494,7 +1494,7 @@ exports.create_step2 = async (req, res) => {
             if (!id_number || _.isEmpty(id_number)) return returnError(req, 400, { id_number: "FIELDISREQUIRED" }, res);
 
             // Get Business Partner
-            let get_bp_path = i2goConfig.i2go_base.url + i2goConfig.i2go_getUser.url;
+            let get_bp_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_getUser.url;
             // get_bp_path = get_bp_path.replace("{{user}}", req.user.psmbrpid);
             let bp_i2go = await common.getAPI(get_bp_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
                 // console.log("Get BP Error", err);
@@ -1512,7 +1512,7 @@ exports.create_step2 = async (req, res) => {
             });
 
             // 2. Call Patch Business Partner
-            let bp_path = i2goConfig.i2go_base.url + i2goConfig.i2go_patchUser.url;
+            let bp_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_patchUser.url;
             bp_path = bp_path.replace("{{user}}", req.user.psmbrpid);
             let err_ind = false;
             await common.postAPI(path, body_patch_bp, headers_i2go, req.user.psusrunm, "C", "A").then(async () => {
@@ -1532,7 +1532,7 @@ exports.create_step2 = async (req, res) => {
         }
 
         // 3. Update Vehicle Postcode Information
-        let postcode_path = i2goConfig.i2go_base.url + i2goConfig.i2go_choice_postCode.url;
+        let postcode_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_choice_postCode.url;
         postcode_path = postcode_path.replace("{{postCode}}", req.body.postcode);
 
         let error_ind = false;
@@ -1545,7 +1545,7 @@ exports.create_step2 = async (req, res) => {
         if (error_ind || postcode_information.length < 1) return returnError(req, 400, { postcode: "INVALIDDATAVALUE" }, res);
         else {
             // 4. Patch Vehicle Information
-            let patch_vehicle_path = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_upd.url;
+            let patch_vehicle_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_upd.url;
             patch_vehicle_path = patch_vehicle_path.replace("{{vehicle}}", vehicle_id);
             let error_ind = false;
             let body_patch_vehicle = vehicle_i2go.attributes;
@@ -1652,7 +1652,7 @@ exports.create_step3 = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
         // Rate Incomplete Order
-        let rate_path = i2goConfig.i2go_base.url + i2goConfig.i2go_incomplete_rate.url;
+        let rate_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
         rate_path = rate_path.replace("{{incompleteOrderID}}", vehicle.psmbriid);
         await common.postAPI(rate_path, {
             "checkBusinessRules": false,
@@ -1699,7 +1699,7 @@ exports.get_vehicle_info = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk//"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
     }
 
-    let get_info_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_information.url;
+    let get_info_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_information.url;
     get_info_url = get_info_url.replace("{{make}}", veh_make);
     get_info_url = get_info_url.replace("{{model}}", veh_model);
     get_info_url = get_info_url.replace("{{year}}", veh_year);
@@ -1739,7 +1739,7 @@ exports.renew_vehicle = async (req, res) => {
     if (!vehicle) return returnError(req, 400, { vehicle_id: "NORECORDFOUND" }, res);
     else {
         // Get Vehicle from i2go
-        let vehicle_i2go_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_detail.url;
+        let vehicle_i2go_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_detail.url;
         vehicle_i2go_url = vehicle_i2go_url.replace("{{vehicle}}", vehicleId);
         let vehicle_i2go = await common.getAPI(vehicle_i2go_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Create Incomplete Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -1749,7 +1749,7 @@ exports.renew_vehicle = async (req, res) => {
         if (vehicle_i2go && !_.isEmpty(vehicle_i2go)) {
             // Create new Incomplete Order
             // Patch Vehicle to Renewal
-            let vehicle_i2go_patch_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+            let vehicle_i2go_patch_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
 
 
         }
@@ -1783,7 +1783,7 @@ exports.add_gap = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
         // Find Vehicle Information
-        let vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_detail.url;
+        let vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_detail.url;
         vehicle_url = vehicle_url.replace("{{vehicle}}", vehicle_id);
         let vehicle = await common.getAPI(vehicle_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             // console.log("Get Vehicle Error", err);
@@ -1806,7 +1806,7 @@ exports.add_gap = async (req, res) => {
                 "value_display": req.body.gap_coverage
             });
 
-            let update_veh_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+            let update_veh_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
             update_veh_url = update_veh_url.replace("{{vehicle}}", vehicle_id);
             await common.postAPI(update_veh_url, { attributes: vehicle.attributes }, headers_i2go, req.user.psmbruid, "C", "A").then(() => {
                 return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
@@ -1843,7 +1843,7 @@ exports.pay_later = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
         // Get Incomplete Order
-        let incomplete_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+        let incomplete_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
         incomplete_url = incomplete_url.replace('{{incompleteOrderID}}', order_id);
         let quotation = await common.getAPI(incomplete_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Quotation error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -1864,7 +1864,7 @@ exports.pay_later = async (req, res) => {
             }
 
             await common.postAPI(
-                i2goConfig.i2go_base.url + "" + i2goConfig.i2go_pay_later.url,
+                process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_pay_later.url,
                 body_paylater,
                 headers_i2go,
                 req.user.psmbruid, "C").then(async (resp) => {
@@ -1956,7 +1956,7 @@ exports.add_maindriver = async (req, res) => {
     }
 
     // Get Policy Information
-    let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+    let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
     policy_url = policy_url.replace("{{policyID}}", vehicle.psvehpol);
     let policy = await common.getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
         console.log("Get Policy error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -1964,7 +1964,7 @@ exports.add_maindriver = async (req, res) => {
     });
     if (policy && !_.isEmpty(policy)) {
         // Add Main Driver 
-        let md_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_regUser.url;
+        let md_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_regUser.url;
         let body_md = {};
         if (driverInd == 'Y') {
             body_md = {
@@ -2036,7 +2036,7 @@ exports.add_maindriver = async (req, res) => {
                         }
 
                         await common.postAPI(
-                            i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+                            process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
                             body_relation, headers_i2go,
                             req.user.psmbruid, "C").catch(err => {
                                 console.log("Create Relationship error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2048,7 +2048,7 @@ exports.add_maindriver = async (req, res) => {
                             psmdruid: main_driver.data.self.id
                         }
                         // Get Policy Relation ID - Purchaser
-                        let relation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+                        let relation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
                         relation_url = relation_url.replace("{{RELATION}}", "PURCH");
                         let relation = await common.getAPI(relation_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
                             console.log("Get Relationship ID error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2065,7 +2065,7 @@ exports.add_maindriver = async (req, res) => {
                             }
 
                             await common.postAPI(
-                                i2goConfig.i2go_base.url + "" + i2goConfig.i2go_add_relation.url,
+                                process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_add_relation.url,
                                 body_relation, headers_i2go, req.user.psmbruid, "C").catch(err => {
                                     console.log("Create Relationship (Purchaser) error", err && err.response ? err.response.data ? err.response.data : err.response : err);
                                     return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -2098,7 +2098,7 @@ exports.add_maindriver = async (req, res) => {
             }
 
             await common.postAPI(
-                i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+                process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
                 body_relation, headers_i2go,
                 req.user.psmbruid, "C").catch(err => {
                     console.log("Create Relationship error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2177,7 +2177,7 @@ exports.add_maindriver_only = async (req, res) => {
     }
 
     // Get Policy Information
-    let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+    let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
     policy_url = policy_url.replace("{{policyID}}", vehicle.psvehpol);
     let policy = await common.getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
         console.log("Get Policy error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2185,7 +2185,7 @@ exports.add_maindriver_only = async (req, res) => {
     });
     if (policy && !_.isEmpty(policy)) {
         // Add Main Driver 
-        let md_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_regUser.url;
+        let md_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_regUser.url;
         let body_md = {
             "fullName": name,
             // "email": "soowailie.csc@gmail.com",
@@ -2216,7 +2216,7 @@ exports.add_maindriver_only = async (req, res) => {
                     }
 
                     await common.postAPI(
-                        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+                        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
                         body_relation, headers_i2go,
                         req.user.psmbruid, "C").catch(err => {
                             console.log("Create Relationship error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2295,7 +2295,7 @@ exports.add_maindriver_only = async (req, res) => {
                     }
 
                     await common.postAPI(
-                        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+                        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
                         body_relation, headers_i2go,
                         req.user.psmbruid, "C").catch(err => {
                             console.log("Create Relationship error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2338,7 +2338,7 @@ exports.list_drivers = async (req, res) => {
         }
 
         // Check Vehicle Incomplete Order
-        let order_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+        let order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
         order_url = order_url.replace("{{incompleteOrderID}}", vehicle.psmbriid);
         let order = await common.getAPI(order_url, {}, headers_i2go, req.user.pmsbruid, "C").catch(err => {
             console.log("Get Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2348,7 +2348,7 @@ exports.list_drivers = async (req, res) => {
         let drivers = [];
         if (order && !_.isEmpty(order)) {
             // Find Relation ID
-            let md_type_id_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+            let md_type_id_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
             md_type_id_url = md_type_id_url.replace("{{RELATION}}", "MAINDRV");
 
             let md_type_id = await common.getAPI(md_type_id_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -2360,7 +2360,7 @@ exports.list_drivers = async (req, res) => {
                 md_type_id = md_type_id[0];
 
                 // Get Main Drivers
-                let md_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_list.url;
+                let md_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
                 md_url = md_url.replace("{{versionID}}", order.policyVersion.id);
                 md_url = md_url.replace("{{relationID}}", md_type_id.self.id);
 
@@ -2379,7 +2379,7 @@ exports.list_drivers = async (req, res) => {
                 }
             }
 
-            let ad_type_id_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+            let ad_type_id_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
             ad_type_id_url = ad_type_id_url.replace("{{RELATION}}", "ADDRV");
 
             let ad_type_id = await common.getAPI(ad_type_id_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -2390,7 +2390,7 @@ exports.list_drivers = async (req, res) => {
                 ad_type_id = ad_type_id[0];
 
                 // Get Additional Drivers
-                let ad_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_list.url;
+                let ad_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
                 ad_url = ad_url.replace("{{versionID}}", order.policyVersion.id);
                 ad_url = ad_url.replace("{{relationID}}", ad_type_id.self.id);
 
@@ -2444,7 +2444,7 @@ exports.change_driver = async (req, res) => {
         }
 
         // Get Policy Information
-        let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+        let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
         policy_url = policy_url.replace("{{policyID}}", vehicle.psvehpol);
         let policy = await common.getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Policy error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2454,14 +2454,14 @@ exports.change_driver = async (req, res) => {
         if (!policy || policy == "") return returnError(req, 500, "POLICYNOTFOUND", res);
 
         // Get Policy Relation ID - Purchaser
-        let relation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+        let relation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
         relation_url = relation_url.replace("{{RELATION}}", "MAINDRV");
         let relation = await common.getAPI(relation_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Relationship ID error", err && err.response ? err.response.data ? err.response.data : err.response : err);
             return "";
         });
 
-        let patch_driver_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_upd.url;
+        let patch_driver_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_upd.url;
         patch_driver_url = patch_driver_url.replace("{{policyPartnerRelationID}}", policy.versions[0].id);
 
         if (relation && !_.isEmpty(relation)) {
@@ -2486,7 +2486,7 @@ exports.change_driver = async (req, res) => {
             });
         }
 
-        relation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+        relation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
         relation_url = relation_url.replace("{{RELATION}}", "ADDRV");
         relation = await common.getAPI(relation_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Relationship ID error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2499,7 +2499,7 @@ exports.change_driver = async (req, res) => {
             };
 
             await common.postAPI(
-                i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_upd.url,
+                process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_upd.url,
                 body_relation, headers_i2go, req.user.psmbruid, "C", "A").catch(err => {
                     console.log("Patch Relationship (Additional Driver) error", err && err.response ? err.response.data ? err.response.data : err.response : err);
                     return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -2538,7 +2538,7 @@ exports.remove_driver = async (req, res) => {
         }
 
         // Get Policy Information
-        // let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+        // let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
         // policy_url = policy_url.replace("{{policyID}}", vehicle.psvehpol);
         // let policy = await common.getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
         //     console.log("Get Policy error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2546,7 +2546,7 @@ exports.remove_driver = async (req, res) => {
         // });
 
         // if (!policy || policy == "") return returnError(req, 500, "POLICYNOTFOUND", res);
-        let remove_driver_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_del.url;
+        let remove_driver_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_del.url;
         remove_driver_url.replace("{{policyPartnerRelationID}}", driver_id)
         await common.postAPI(
             remove_driver_url,
@@ -2610,7 +2610,7 @@ exports.search_vehicle = async (req, res) => {
     });
     if (vehicle) {
         // Get Vehicle Details from i2go
-        let vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_detail.url;
+        let vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_detail.url;
         vehicle_url = vehicle_url.replace("{{vehicle}}", vehicle.psmbrvid);
 
         await common.getAPI(vehicle_url, {}, headers_i2go, req.user.psmbruid, "C").then(async resp => {
@@ -2639,7 +2639,7 @@ exports.search_vehicle = async (req, res) => {
     } else {
         // Get from ISM through i2go
         await common.postAPI(
-            i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_search.url,
+            process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_search.url,
             { veh_reg_no: veh_no },
             headers_i2go, req.user.psmbruid, "C").then((resp) => {
                 // Format Resp
@@ -2742,7 +2742,7 @@ exports.car_ddl = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk//"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
     }
 
-    let ddl_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_makemodel.url;
+    let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_makemodel.url;
     if (make && !_.isEmpty(make)) {
         ddl_url = ddl_url + "?make=" + make;
 
@@ -2778,7 +2778,7 @@ exports.state_ddl = async (req, res) => {
 
     let state = req.query.state ? req.query.state : "";
 
-    let state_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_states.url;
+    let state_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_states.url;
     state_url = state_url.replace("{{STATE}}", state);
 
     let states = await common.getAPI(state_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -2826,7 +2826,7 @@ exports.postcode = async (req, res) => {
     }
 
     // Validate Postal Code
-    let postcode_path = i2goConfig.i2go_base.url + i2goConfig.i2go_choice_postCode.url;
+    let postcode_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_choice_postCode.url;
     postcode_path = postcode_path.replace("{{postCode}}", req.query.postcode);
 
     let postcode_information = await common.getAPI(postcode_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
@@ -2883,7 +2883,7 @@ exports.car_variant = async (req, res) => {
     }
     if (err_ind) return returnError(req, 400, errors, res);
 
-    let ddl_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_variant.url;
+    let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_variant.url;
     ddl_url = ddl_url.replace("{{make}}", make);
     ddl_url = ddl_url.replace("{{model}}", model);
     ddl_url = ddl_url.replace("{{year}}", year);
@@ -2928,7 +2928,7 @@ exports.sum_insured = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk//"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
     }
 
-    let sum_insured_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_sum_insured.url;
+    let sum_insured_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_sum_insured.url;
     sum_insured_url = sum_insured_url.replace("{{nvic}}", nvic);
     sum_insured_url = sum_insured_url.replace("{{postCode}}", postCode);
 
@@ -2966,7 +2966,7 @@ exports.get_pg_url = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
         // Get Incomplete Order from i2go 
-        let order_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+        let order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
         order_url = order_url.replace("{{incompleteOrderID}}", order_id);
         let order = await common.getAPI(order_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Incomplete Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2977,7 +2977,7 @@ exports.get_pg_url = async (req, res) => {
             return returnError(req, 500, "NORECORDFOUND", res);
         } else {
             // Generate PG URL
-            let pg_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_pg_url.url;
+            let pg_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_pg_url.url;
             let body_i2go = {
                 "incompleteOrder": order_id,
                 "successUrl": "https://web-limau.33digitec.xyz/payment/callback?order_id=" + order_id + "&status=success",
@@ -3100,7 +3100,7 @@ exports.complete_payment = async (req, res) => {
                     }
 
                     // Get Policy
-                    let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+                    let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
                     policy_url = policy_url.replace("{{policyID}}", policy_id);
                     policy_url = policy_url + "/?expand=versions";
 
@@ -3142,7 +3142,7 @@ exports.complete_payment = async (req, res) => {
                         });
 
                         // Get Order
-                        // let get_pricing_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_quotation_price.url;
+                        // let get_pricing_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_quotation_price.url;
                         // get_pricing_url = get_pricing_url.replace("{{incompleteOrderID}}", order_id);
                         // let pricing = await common.getAPI(get_pricing_url, {}, headers_i2go, "SYS", "C", true).catch(err => {
                         //     console.log("Get Policy Pricing Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -3295,7 +3295,7 @@ exports.create_vehicle = async (req, res) => {
         let veh_built_type = "";
         if (veh_no && !_.isEmpty(veh_no)) {
             // Check ISM for Vehicle Information
-            let ism_info_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_search.url;
+            let ism_info_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_search.url;
             let ism_info = await common.postAPI(ism_info_url, {
                 veh_reg_no: veh_no
             }, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -3342,7 +3342,7 @@ exports.create_vehicle = async (req, res) => {
 
         // 2. To Get Vehicle NVIC & CC
         let veh_cc = "";
-        let get_nvic_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_information.url;
+        let get_nvic_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_information.url;
         get_nvic_url = get_nvic_url.replace("{{make}}", veh_make);
         get_nvic_url = get_nvic_url.replace("{{model}}", veh_model);
         get_nvic_url = get_nvic_url.replace("{{year}}", veh_year);
@@ -3363,7 +3363,7 @@ exports.create_vehicle = async (req, res) => {
 
         // 3. To Get Vehicle Style
         let veh_style = "";
-        let get_style_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_style.url;
+        let get_style_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_style.url;
         get_style_url = get_style_url.replace("{{nvic}}", veh_nvic);
         veh_style = await common.getAPI(get_style_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Vehicle NVIC Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -3383,7 +3383,7 @@ exports.create_vehicle = async (req, res) => {
         if (err_ind) return returnError(req, 400, errors, res);
 
         // 4. Create i2go Vehicle
-        let create_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_add.url;
+        let create_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_add.url;
 
         // Format Input
         const body_create_vehicle = {
@@ -3578,7 +3578,7 @@ exports.create_vehicle_exist = async (req, res) => {
         let veh_year = "";
 
         // Check ISM for Vehicle Information
-        let ism_info_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_search.url;
+        let ism_info_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_search.url;
         let ism_info = await common.postAPI(ism_info_url, {
             veh_reg_no: veh_no
         }, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -3617,7 +3617,7 @@ exports.create_vehicle_exist = async (req, res) => {
 
         // 2. To Get Vehicle Style
         let veh_style = "";
-        let get_style_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_style.url;
+        let get_style_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_style.url;
         get_style_url = get_style_url.replace("{{nvic}}", veh_nvic);
         veh_style = await common.getAPI(get_style_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Vehicle Style Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -3636,7 +3636,7 @@ exports.create_vehicle_exist = async (req, res) => {
 
         // 3. Get Sum Insured
         // let sum_insured = "";
-        // let get_sum_insured_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_sum_insured.url;
+        // let get_sum_insured_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_sum_insured.url;
         // get_sum_insured_url = get_sum_insured_url.replace("{{nvic}}", veh_nvic);
         // get_sum_insured_url = get_sum_insured_url.replace("{{postCode}}", veh_postcode);
         // sum_insured = await common.getAPI(get_sum_insured_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -3650,7 +3650,7 @@ exports.create_vehicle_exist = async (req, res) => {
         // if (err_ind) return returnError(req, 400, errors, res);
 
         // 4. Create i2go Vehicle
-        let create_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_add.url;
+        let create_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_add.url;
 
         // Format Input
         const body_create_vehicle = {
@@ -3847,7 +3847,7 @@ exports.ownership_transfer = async (req, res) => {
         let veh_chasis = "";
 
         // Check ISM for Vehicle Information
-        let ism_info_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_search.url;
+        let ism_info_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_search.url;
         let ism_info = await common.postAPI(ism_info_url, {
             veh_reg_no: veh_no
         }, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -3886,7 +3886,7 @@ exports.ownership_transfer = async (req, res) => {
 
         // 2. To Get Vehicle Style
         let veh_style = "";
-        let get_style_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_style.url;
+        let get_style_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_style.url;
         get_style_url = get_style_url.replace("{{nvic}}", veh_nvic);
         veh_style = await common.getAPI(get_style_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Get Vehicle Style Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -3905,7 +3905,7 @@ exports.ownership_transfer = async (req, res) => {
 
         // 3. Get Sum Insured
         let sum_insured = "";
-        let get_sum_insured_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_sum_insured.url;
+        let get_sum_insured_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_sum_insured.url;
         get_sum_insured_url = get_sum_insured_url.replace("{{nvic}}", veh_nvic);
         // get_sum_insured_url = get_sum_insured_url.replace("{{postCode}}", veh_postcode);
         sum_insured = await common.getAPI(get_sum_insured_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -3920,7 +3920,7 @@ exports.ownership_transfer = async (req, res) => {
 
         // 4. Get Vehicle NCD Values
         // let ncd_values = "";
-        // let get_ncd_value_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_ncd.url;
+        // let get_ncd_value_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_ncd.url;
         // let get_ncd_value_body = {
         //     "pre_veh_no": ncd_transfer == 'Y' ? prev_veh_no : veh_no,
         //     "ins_code": 450,
@@ -3940,7 +3940,7 @@ exports.ownership_transfer = async (req, res) => {
         // if (!ncd_values) return returnError(req, 500, "UNEXPECTEDERROR", res);
 
         // 5. Create i2go Vehicle
-        let create_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_add.url;
+        let create_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_add.url;
 
         // Format Input
         const body_create_vehicle = {
@@ -4249,7 +4249,7 @@ exports.update_additional_exist = async (req, res) => {
         errors.postcode = "FIELDISREQUIRED"
     } else {
         // Validate Postal Code
-        let postcode_path = i2goConfig.i2go_base.url + i2goConfig.i2go_choice_postCode.url;
+        let postcode_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_choice_postCode.url;
         postcode_path = postcode_path.replace("{{postCode}}", req.body.postcode);
 
         postcode_information = await common.getAPI(postcode_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
@@ -4271,7 +4271,7 @@ exports.update_additional_exist = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
         // Get Vehicle Information (i2go)
-        let get_vehicle_path = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+        let get_vehicle_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
         get_vehicle_path = get_vehicle_path.replace("{{vehicle}}", vehicle_id);
         vehicle_i2go = await common.getAPI(get_vehicle_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
             console.log("Get Vehicle Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -4286,7 +4286,7 @@ exports.update_additional_exist = async (req, res) => {
     // Check if need to update IC Number & Type
     if (!_.isEmpty(id_type) && !_.isEmpty(id_number)) {
         // Get Business Partner
-        let get_bp_path = i2goConfig.i2go_base.url + i2goConfig.i2go_getUser.url;
+        let get_bp_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_getUser.url;
         let bp_i2go = await common.getAPI(get_bp_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
             console.log("Get BP Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
             return "";
@@ -4297,7 +4297,7 @@ exports.update_additional_exist = async (req, res) => {
         }
 
         // 2. Call Patch Business Partner
-        let bp_path = i2goConfig.i2go_base.url + i2goConfig.i2go_patchUser.url;
+        let bp_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_patchUser.url;
         bp_path = bp_path.replace("{{user}}", req.user.psmbrpid);
         let err_ind = false;
         await common.postAPI(bp_path, { idType: id_type, idNumber: id_number }, headers_i2go, req.user.psusrunm, "C", "A").catch(err => {
@@ -4308,7 +4308,7 @@ exports.update_additional_exist = async (req, res) => {
     }
 
     // Update Vehicle Region & Additional Perils
-    let patch_vehicle_path = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_upd.url;
+    let patch_vehicle_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_upd.url;
     patch_vehicle_path = patch_vehicle_path.replace("{{vehicle}}", vehicle_id);
 
     let body_patch_vehicle = vehicle_i2go.attributes;
@@ -4481,7 +4481,7 @@ exports.update_additional = async (req, res) => {
         errors.postcode = "FIELDISREQUIRED"
     } else {
         // Validate Postal Code
-        let postcode_path = i2goConfig.i2go_base.url + i2goConfig.i2go_choice_postCode.url;
+        let postcode_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_choice_postCode.url;
         postcode_path = postcode_path.replace("{{postCode}}", req.body.postcode);
 
         postcode_information = await common.getAPI(postcode_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
@@ -4506,7 +4506,7 @@ exports.update_additional = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
         // Get Vehicle Information (i2go)
-        let get_vehicle_path = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+        let get_vehicle_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
         get_vehicle_path = get_vehicle_path.replace("{{vehicle}}", vehicle_id);
         vehicle_i2go = await common.getAPI(get_vehicle_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
             console.log("Get Vehicle Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -4521,7 +4521,7 @@ exports.update_additional = async (req, res) => {
     // Check if need to update IC Number & Type
     if (!_.isEmpty(id_type) && !_.isEmpty(id_number)) {
         // Get Business Partner
-        let get_bp_path = i2goConfig.i2go_base.url + i2goConfig.i2go_getUser.url;
+        let get_bp_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_getUser.url;
         let bp_i2go = await common.getAPI(get_bp_path, {}, headers_i2go, req.user.psusrunm, "C").catch(err => {
             console.log("Get BP Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
             return "";
@@ -4532,7 +4532,7 @@ exports.update_additional = async (req, res) => {
         }
 
         // 2. Call Patch Business Partner
-        let bp_path = i2goConfig.i2go_base.url + i2goConfig.i2go_patchUser.url;
+        let bp_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_patchUser.url;
         bp_path = bp_path.replace("{{user}}", req.user.psmbrpid);
         let err_ind = false;
         await common.postAPI(bp_path, { idType: id_type, idNumber: id_number }, headers_i2go, req.user.psusrunm, "C", "A").catch(err => {
@@ -4543,7 +4543,7 @@ exports.update_additional = async (req, res) => {
     }
 
     // Update Vehicle Region & Additional Perils
-    let patch_vehicle_path = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_upd.url;
+    let patch_vehicle_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_upd.url;
     patch_vehicle_path = patch_vehicle_path.replace("{{vehicle}}", vehicle_id);
 
     let body_patch_vehicle = vehicle_i2go.attributes;
@@ -4642,7 +4642,7 @@ exports.create_order = async (req, res) => {
 
     let vehicle_i2go = "";
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
-    let validate_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_validate_rules.url;
+    let validate_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_validate_rules.url;
     validate_path = validate_path.replace("{{incompleteOrderID}}", order_id);
 
     let error_msg = "";
@@ -4675,7 +4675,7 @@ exports.create_order = async (req, res) => {
     }
 
     // Rate Incomplete Order
-    let rate_path = i2goConfig.i2go_base.url + i2goConfig.i2go_incomplete_rate.url;
+    let rate_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
     rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
     await common.postAPI(rate_path, {
         "checkBusinessRules": false,
@@ -4747,7 +4747,7 @@ exports.update_vehicle = async (req, res) => {
             roadTaxSdate: road_tax_start,
         }
 
-        let upd_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_upd_veh_no.url;
+        let upd_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upd_veh_no.url;
         await common.postAPI(upd_vehicle_url, veh_body, headers_i2go, req.user.psmbruid, "C").catch(err => {
             console.log("Update Vehicle Number Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
             return returnError(req, 500, "", res, "I2GOERROR", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -4897,7 +4897,7 @@ exports.update_quotation = async (req, res) => {
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
 
     // Get Quotation
-    let quotation_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    let quotation_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
     quotation_path = quotation_path.replace("{{incompleteOrderID}}", vehicle.psmbriid);
 
     let quotation = await common.getAPI(quotation_path, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -4910,7 +4910,7 @@ exports.update_quotation = async (req, res) => {
     let i2go_vehicle = quotation.items[0];
 
     // Format Patch Vehicle Path
-    let patch_vehicle_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+    let patch_vehicle_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
     patch_vehicle_path = patch_vehicle_path.replace("{{vehicle}}", vehicle.psmbrvid);
 
     // Update Additional Perils
@@ -5269,7 +5269,7 @@ exports.update_quotation = async (req, res) => {
 
     if (quotation.paymentScheme != plan) {
         // Patch Order
-        let patch_order_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_incomplete_patch.url;
+        let patch_order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_patch.url;
         patch_order_url = patch_order_url.replace("{{incompleteOrderID}}", order_id);
 
         let patch_order = await common.postAPI(patch_order_url,
@@ -5282,7 +5282,7 @@ exports.update_quotation = async (req, res) => {
     }
 
     // Trigger Rate Quotation
-    let rate_quotation_path = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_incomplete_rate.url;
+    let rate_quotation_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_rate.url;
     rate_quotation_path = rate_quotation_path.replace("{{incompleteOrderID}}", order_id);
 
     await common.postAPI(rate_quotation_path, {
@@ -5334,7 +5334,7 @@ exports.list_policy = async (req, res) => {
         let obj = vehicles[i];
 
         // Check Vehicle Incomplete Order
-        let order_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+        let order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
         order_url = order_url.replace("{{incompleteOrderID}}", obj.psmbriid);
         let order = await common.getAPI(order_url, {}, headers_i2go, req.user.pmsbruid, "C", true).catch(err => {
             console.log("Get Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -5350,7 +5350,7 @@ exports.list_policy = async (req, res) => {
 
             if ((exp_ind && expired) || !expired) {
                 // Get Policy Information
-                let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+                let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
                 policy_url = policy_url.replace("{{versionID}}", order.policyVersion.id);
                 let policy = await common.getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
                     console.log("Get Policy Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -5459,7 +5459,7 @@ exports.gen_quotation = async (req, res) => {
         }
 
         let i2go_response = await common.postAPI(
-            i2goConfig.i2go_base.url + i2goConfig.i2go_regUser.url,
+            process.env.I2GO_BASE_URL + i2goConfig.i2go_regUser.url,
             postData_i2go,
             headers_i2go,
             email, "C"
@@ -5484,7 +5484,7 @@ exports.gen_quotation = async (req, res) => {
                 });
 
                 // Check ISM for Vehicle Information
-                let ism_info_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_search.url;
+                let ism_info_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_search.url;
                 let ism_info = await common.postAPI(ism_info_url, {
                     veh_reg_no: veh_no
                 }, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -5497,7 +5497,7 @@ exports.gen_quotation = async (req, res) => {
                 } else {
                     // Get Vehicle Style
                     let veh_style = "";
-                    let get_style_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_style.url;
+                    let get_style_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_style.url;
                     get_style_url = get_style_url.replace("{{nvic}}", ism_info.data.nvic);
                     veh_style = await common.getAPI(get_style_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
                         console.log("Get Vehicle NVIC Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -5509,7 +5509,7 @@ exports.gen_quotation = async (req, res) => {
 
                     // Get Vehicle Sum Insured
                     let veh_sum_insured = "";
-                    let get_sum_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_sum_insured.url;
+                    let get_sum_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_sum_insured.url;
                     get_sum_url = get_sum_url.replace("{{nvic}}", ism_info.data.nvic);
                     get_sum_url = get_sum_url.replace("{{postCode}}", postCode);
                     veh_sum_insured = await common.getAPI(get_sum_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -5520,7 +5520,7 @@ exports.gen_quotation = async (req, res) => {
                     else veh_sum_insured = veh_sum_insured.sumInsured;
 
                     // 4. Create i2go Vehicle
-                    let create_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_add.url;
+                    let create_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_add.url;
 
                     // Format Input
                     const body_create_vehicle = {
@@ -5697,7 +5697,7 @@ exports.topup = async (req, res) => {
     });
     if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
     else {
-        let topup_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_topup.url;
+        let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
         topup_url = topup_url.replace("{{incompleteOrderID}}", order_id);
 
         await common.getAPI(topup_url, {}, headers_i2go, req.user.psmbruid, "C", false).then((resp) => {
@@ -5739,7 +5739,7 @@ exports.extension = async (req, res) => {
         if (!vehicle.psvehpol || _.isEmpty(vehicle.psvehpol)) return returnError(req, 500, "POLICYNOTFOUND", res);
         else {
             // Get Policy ID
-            let get_quotation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+            let get_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
             get_quotation_url = get_quotation_url.replace("{{incompleteOrderID}}", vehicle.psmbriid);
             let quotation = await common.getAPI(get_quotation_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
                 console.log("Get Activity ID Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -5748,7 +5748,7 @@ exports.extension = async (req, res) => {
             if (!quotation || _.isEmpty(quotation)) return returnError(req, 500, "UNEXPECTEDERROR", res);
 
             // Get Activity ID
-            let get_activity_id_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_activity_category.url;
+            let get_activity_id_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_activity_category.url;
             get_activity_id_url = get_activity_id_url.replace("{{ACTIVITY}}", "policy_extension");
 
             let activity_id = await common.getAPI(get_activity_id_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -5758,7 +5758,7 @@ exports.extension = async (req, res) => {
             if (!activity_id || _.isEmpty(activity_id)) return returnError(req, 500, "UNEXPECTEDERROR", res);
 
             // Get Activity Attributes
-            let get_attributes_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_activity_attributes.url;
+            let get_attributes_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_activity_attributes.url;
             get_attributes_url = get_attributes_url.replace("{{activityCategoryID}}", activity_id[0].self.id);
             let attributes = await common.getAPI(get_attributes_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
                 console.log("Get Activity Attributes Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -5784,7 +5784,7 @@ exports.extension = async (req, res) => {
                 "values": attributes_formatted
             }
 
-            let create_activity_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_create_activity.url;
+            let create_activity_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_create_activity.url;
             await common.postAPI(create_activity_url, body_create_activity, headers_i2go, req.user.psmbruid, "C").then(() => {
                 return returnSuccessMessage(req, 200, "RECORDCREATED", res);
             }).catch(err => {
@@ -5980,7 +5980,7 @@ async function vehicle_mapping(veh_attr) {
 async function get_quoted_amount(incomplete_order, headers_i2go, caller) {
     return new Promise(async (resolve, reject) => {
         // Get Incomplete Order
-        let incomplete_url = i2goConfig.i2go_base.url + i2goConfig.i2go_quotation_detail.url;
+        let incomplete_url = process.env.I2GO_BASE_URL + i2goConfig.i2go_quotation_detail.url;
         incomplete_url = incomplete_url.replace("{{incompleteOrderID}}", incomplete_order);
         let incompleteOrder = await common.getAPI(incomplete_url, {}, headers_i2go, caller, "C").catch(err => {
             console.log("Get Incomplete Order Error", err);
@@ -5993,7 +5993,7 @@ async function get_quoted_amount(incomplete_order, headers_i2go, caller) {
 
 async function additional_perils(headers_i2go, caller, gapInd, allInd) {
     return new Promise(async (resolve, reject) => {
-        let additional_perils = await common.getAPI(i2goConfig.i2go_base.url + i2goConfig.i2go_choice_addPerils.url, {}, headers_i2go, caller, "C", true).catch(err => {
+        let additional_perils = await common.getAPI(process.env.I2GO_BASE_URL + i2goConfig.i2go_choice_addPerils.url, {}, headers_i2go, caller, "C", true).catch(err => {
             console.log("Get Additional Perils Error", err);
             return "";
         });

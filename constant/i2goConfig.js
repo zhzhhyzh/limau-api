@@ -1,14 +1,14 @@
 // Key
 const i2go_key = {
-    product_id: "22fcc261-457f-4349-9319-7c9aeb186963",
-    product_plan_id: "f2292958-45d6-4c6d-ab05-5d715ad40335",
+    product_id: "4833ab1c-1528-4d19-bb12-ffd532f5c358",//"22fcc261-457f-4349-9319-7c9aeb186963",
+    product_plan_id: "bc9586a4-51df-4991-8984-3c9b08edafe7",//"f2292958-45d6-4c6d-ab05-5d715ad40335",
     main_driver_code_id: "e3f43afd-9352-441f-87e3-4beae73dfedd"
 }
 
 // URL
 const i2go_base = {
     type: "BASE",
-    url: "https://limau-bo.i2go.io"
+    url: "https://limau-bo-prod.i2go.io"
 }
 
 const i2go_regUser = {
@@ -301,6 +301,16 @@ const i2go_attachment_add = {
     url: "/api/v3/activity-service/file-attachments/"
 }
 
+const i2go_payment_history = {
+    type: "GET",
+    url: "/api/v1/billing-service/app/payments?user={{user}}"
+}
+
+const i2go_upcoming_payment = {
+    type: "GET",
+    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}"
+}
+
 
 // Choices
 const i2go_choice_postCode = {
@@ -371,6 +381,11 @@ const i2go_create_claim = {
 const i2go_update_risk = {
     type: "POST",
     url: "/api/v1/policies/check-risk"
+}
+
+const i2go_bank_name = {
+    type: "GET",
+    url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=bank-code"
 }
 
 module.exports = {
@@ -447,5 +462,8 @@ module.exports = {
     i2go_claim_with_policyversionid,
     i2go_attachment_list,
     i2go_update_risk,
-    i2go_attachment_add
+    i2go_attachment_add,
+    i2go_payment_history,
+    i2go_upcoming_payment,
+    i2go_bank_name
 }
