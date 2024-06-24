@@ -2154,7 +2154,7 @@ function get_balance_by_policy(policy_id, cashable) {
 
 function get_cashable_account_with_balance(policy_id) {
   return new Promise(async (resolve, reject) => {
-    let account_types = await get_account_types(cashable);
+    let account_types = await get_account_types(true);
 
     // Find Accounts
     let accounts = await psrwdacn.findAll({
@@ -2167,9 +2167,10 @@ function get_cashable_account_with_balance(policy_id) {
     let newRows = [];
     for (var i = 0; i < accounts.length; i++) {
       let acc = accounts[i];
-      newRows.push({
-        account_number: acc.psrwaccn, account_balance: acc.psrwacbl
-      })
+      if (parseFloat(acc.psrwacbl) > 0)
+        newRows.push({
+          account_number: acc.psrwaccn, account_balance: acc.psrwacbl
+        })
     }
 
     return resolve(newRows);

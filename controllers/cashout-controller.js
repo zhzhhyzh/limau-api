@@ -152,6 +152,7 @@ exports.request_cashout = async (req, res) => {
             pscshref: reference,
             psrwmuid: rewards_member.psrwmuid,
             psrwpoid: policy.psrwpoid,
+            pscshamt: balance,
             crtuser: req.user.psmbruid,
             mntuser: req.user.psmbruid
         }).then(async (resp) => {
