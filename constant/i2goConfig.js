@@ -383,6 +383,11 @@ const i2go_update_risk = {
     url: "/api/v1/policies/check-risk"
 }
 
+const i2go_bank_name = {
+    type: "GET",
+    url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=bank-code"
+}
+
 module.exports = {
     i2go_key,
     i2go_base,
@@ -459,5 +464,6 @@ module.exports = {
     i2go_update_risk,
     i2go_attachment_add,
     i2go_payment_history,
-    i2go_upcoming_payment
+    i2go_upcoming_payment,
+    i2go_bank_name
 }
