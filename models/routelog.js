@@ -22,6 +22,10 @@ module.exports = (sequelize, Sequelize) => {
             type: Sequelize.TEXT,
             // Log Error Description
         },
+        logheadr: {
+            type: Sequelize.TEXT
+            // Log Header
+        },
         logincom: {
             type: Sequelize.TEXT
             // Log Incoming Data
