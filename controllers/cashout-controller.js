@@ -82,16 +82,18 @@ exports.list_cashable = async (req, res) => {
         if (policy && !_.isEmpty(policy)) {
             let balance = await rewards_common.get_balance_by_policy(policy.policy.self.id, true);
             if (!balance && !_.isNaN(balance)) balance = "0.00";
+            else balance = await common.formatDecimal(balance);
 
             // Policy Holder Information
-            let holder_id = policy.policy.holder;
+            let holder_id = policy.policy.holder.id;
             let holder_name = await vehicle_common.get_bp_information(headers_i2go, holder_id, req.user.psmbruid);
 
             policy_cashable_amount.push({
                 policy_id: policy.policy.self.id,
+                version_id: policies[i],
                 policy_number: policy.policy.number,
                 cashable_balance: balance,
-                policy_holder: holder_name
+                holder_name: holder_name,
             });
         }
     }

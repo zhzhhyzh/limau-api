@@ -1144,7 +1144,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
       logging("ROUTING", "Request [" + new Date().toLocaleString() + "] Post :" + url);
       // Trigger Post Request
       await axios
-        .post(url, body, {
+        .post(url, {
           headers: header
             ? header
             : {
