@@ -11,6 +11,11 @@ const bank = require("../controllers/bank-controller");
 // @access  Private
 router.get("/list_accounts", authenticateRoute, bank.list_accounts);
 
+// @route   GET api/bank/bank_list
+// @desc    Bank Choices
+// @access  Private
+router.get("/bank_list", authenticateRoute, bank.bank_list);
+
 // @route   POST api/bank/create_account
 // @desc    Create Bank Account
 // @access  Private
