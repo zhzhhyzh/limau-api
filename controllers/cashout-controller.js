@@ -229,7 +229,7 @@ exports.list_request = async (req, res) => {
 exports.update_request = async (req, res) => {
     if (!req.user) return returnError(req, 500, "UNAUTHORIZED", res);
 
-    let reference = req.body.pscshref ? req.body.pscshref : "";
+    let reference = req.body.reference ? req.body.reference : "";
     let request_status = req.body.request_status ? req.body.request_status : "";
     let approver = req.body.approver ? req.body.approver : "";
     let approver_remarks = req.body.approver_remarks ? req.body.approver_remarks : "";
