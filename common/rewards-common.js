@@ -1940,7 +1940,7 @@ async function sort_account_by_pending_expiry(accounts) {
 function get_account_types(cashable_indicator) {
   return new Promise(async (resolve, reject) => {
     let products = await psrwprdp.findAll({
-      raw: true, attributes: ['psprdcde']
+      raw: true, attributes: ['psprdcde', 'psprdcid']
     });
 
     let prd = [];
