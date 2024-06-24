@@ -225,7 +225,7 @@ exports.delete_account = async (req, res) => {
         return "";
     });
 
-    if (!created || _.isEmpty(created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
+    if (!created || _.isEmpty('' + created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
     else return returnSuccessMessage(req, 200, "RECORDDELETED", res);
 }
 

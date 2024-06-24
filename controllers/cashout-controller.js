@@ -88,12 +88,24 @@ exports.list_cashable = async (req, res) => {
             let holder_id = policy.policy.holder.id;
             let holder_name = await vehicle_common.get_bp_information(headers_i2go, holder_id, req.user.psmbruid);
 
+            // Get Bank Information
+            let create_bank_account = true;
+            let get_banks_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_list.url;
+            get_banks_url = get_banks_url.replace("{{partnerID}}", policy_information.policy.holder.id);
+
+            let banks = await common.getAPI(get_banks_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
+                console.log("Get Bank Accounts Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+                return [];
+            });
+            if (banks.length > 0) create_bank_account = false;
+
             policy_cashable_amount.push({
                 policy_id: policy.policy.self.id,
                 version_id: policies[i],
                 policy_number: policy.policy.number,
                 cashable_balance: balance,
                 holder_name: holder_name,
+                create_bank_account: create_bank_account
             });
         }
     }
@@ -101,7 +113,7 @@ exports.list_cashable = async (req, res) => {
 }
 
 exports.request_cashout = async (req, res) => {
-    let policy_id = req.body.policy_id ? req.body.policy_id : "";
+    let version_id = req.body.version_id ? req.body.version_id : "";
     let withdraw_amount = req.body.withdraw_amount ? req.body.withdraw_amount : "";
 
     let rewards_member = await psrwdmbr.findOne({
@@ -117,7 +129,7 @@ exports.request_cashout = async (req, res) => {
     let policy = await psrwdpol.findOne({
         where: {
             psrwmuid: rewards_member.psrwmuid,
-            psrwpoid: policy_id
+            psrwpvid: version_id
         }, raw: true
     });
     if (!policy) {
@@ -139,7 +151,7 @@ exports.request_cashout = async (req, res) => {
             crtuser: req.user.psmbruid,
             mntuser: req.user.psmbruid
         }).then(async (resp) => {
-            let created = resp.get({ plain: true });
+            // let created = resp.get({ plain: true });
             await common.writeMntLog('psrwdcsh', null, null, reference, "A", req.user.psmbruid, "Cashout Application", reference);
             return returnSuccessMessage(req, 200, "REQUESTACCEPTED", res);
         }).catch(err => {
