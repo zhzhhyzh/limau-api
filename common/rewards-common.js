@@ -2152,6 +2152,76 @@ function get_balance_by_policy(policy_id, cashable) {
   })
 }
 
+function get_cashable_account_with_balance(policy_id) {
+  return new Promise(async (resolve, reject) => {
+    let account_types = await get_account_types(cashable);
+
+    // Find Accounts
+    let accounts = await psrwdacn.findAll({
+      where: {
+        psrwpoid: policy_id,
+        psrwaprd: account_types
+      }, raw: true
+    });
+
+    let newRows = [];
+    for (var i = 0; i < accounts.length; i++) {
+      let acc = accounts[i];
+      balance = balance + parseFloat(acc.psrwacbl);
+      newRows.push({
+        account_number: acc.psrwaccn, account_balance: acc.psrwacbl
+      })
+    }
+
+    return resolve(newRows);
+  })
+}
+
+function transaction_reversal(transaction_ref) {
+  return new Promise(async (resolve, reject) => {
+    let trx = await psrwdtrx.findOne({
+      where: {
+        pstrxref: transaction_ref
+      }, raw: true
+    });
+
+    if (trx) {
+      // Find Transaction TC
+      let trx_tc = await pstrnscd.findOne({
+        where: {
+          pstrnscd: trx.pstrxtcd
+        }, raw: true, attributes: ['pstrnscd', 'pstrnrev']
+      });
+      if (!trx_tc) return resolve(false);
+
+      // Find Reversal TC
+      let reversal_tc = await pstrnscd.findOne({
+        where: {
+          pstrnscd: trx_tc.pstrnrev
+        }, raw: true, attributes: ['pstrnscd']
+      });
+      if (!reversal_tc) return resolve(false);
+
+      // Find Transacted Member
+      let transacted_member = await psrwdmbr.findOne({
+        where: {
+          psrwmuid: trx.psrwmuid
+        }, raw: true, attributes: ['psrwluid']
+      });
+      if (!transacted_member) return resolve(false);
+
+      // Perform Reversal
+      await credit_transaction(
+        transacted_member.psrwluid,
+        trx.psrwaccn,
+        reversal_tc.pstrnscd,
+        trx.pstrxamt,
+        transacted_member.psrwluid,
+        trx.pstrxrmk, "", "", trx.psrwpoid).then(() => { return resolve(true) });
+    } else return resolve(false);
+  })
+}
+
 module.exports = {
   issue_fc,
   calculate_balance,
@@ -2184,5 +2254,7 @@ module.exports = {
   get_product_configuration,
   get_balance_by_policy,
   format_header,
-  cashable_noncashable_inquiry_by_policy
+  cashable_noncashable_inquiry_by_policy,
+  get_cashable_account_with_balance,
+  transaction_reversal
 };
