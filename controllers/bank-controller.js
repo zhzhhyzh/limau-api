@@ -94,7 +94,7 @@ exports.create_account = async (req, res) => {
         err_ind = true;
         errors.bank_name = "FIELDISREQUIRED"
     }
-    if (!bank_code || _.isEmpty(bank_code)) {
+    if (!bank_code || _.isEmpty('' + bank_code)) {
         err_ind = true;
         errors.bank_code = "FIELDISREQUIRED"
     }
