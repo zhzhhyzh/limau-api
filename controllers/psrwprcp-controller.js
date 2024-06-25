@@ -240,7 +240,7 @@ exports.create = async (req, res) => {
   const psrwtrpt = new_rwprel[0].psrwtrpt;
   
   for(var i=0;i<new_rwprel.length;i++){
-    if(new_rwprel.find((data,j)=>data.psrwtrmt===new_rwprel[i].psrwtrmt&&i!==j)){
+    if(new_rwprel.find((data,j)=>parseFloat(data.psrwtrmt)===parseFloat(new_rwprel[i].psrwtrmt)&&i!==j)){
       return returnError(req, 400, {psrwtrmt:"RECORDEXISTS"}, res);
       break
     }
@@ -438,7 +438,7 @@ exports.update = async (req, res) => {
   const psrwtrpt = new_rwprel[0].psrwtrpt;
   
   for(var i=0;i<new_rwprel.length;i++){
-    if(new_rwprel.find((data,j)=>data.psrwtrmt===new_rwprel[i].psrwtrmt&&i!==j)){
+    if(new_rwprel.find((data,j)=>parseFloat(data.psrwtrmt)===parseFloat(new_rwprel[i].psrwtrmt)&&i!==j)){
       return returnError(req, 400, {psrwtrmt:"RECORDEXISTS"}, res);
       break
     }
