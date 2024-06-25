@@ -1,6 +1,7 @@
 const cron = require("node-cron");
 const exec = require('child_process').exec;
 const _ = require("lodash");
+const { v4: uuidv4 } = require('uuid');
 
 const db = require("../models");
 const Op = db.Sequelize.Op;
@@ -22,6 +23,7 @@ const igquomas = db.igquomas;
 const igtrnmas = db.igtrnmas;
 const pswthday = db.pswthday;
 const pswtcmap = db.pswtcmap;
+const psnotdvh = db.psnotdvh;
 
 const common = require('../common/common');
 
@@ -396,13 +398,19 @@ async function sendScheduledNotification(scheduleObj) {
             if (newReceiverArray.length == 0) newReceiverArray = receiverArray;
 
             //Overwrite with original receiver array if Category is Weather Forecast(WTF)
-            if (scheduleObj.psnotcat == "WTF") newReceiverArray = receiverArray;
+            if (scheduleObj.psnotcat == "WTF") {
+                newReceiverArray = receiverArray;
+            }
 
             //Overwrite with original receiver array if not template
-            if (!scheduleObj.psnotcde || _.isEmpty(scheduleObj.psnotcde)) newReceiverArray = receiverArray;
+            if (!scheduleObj.psnotcde || _.isEmpty(scheduleObj.psnotcde)) {
+                newReceiverArray = receiverArray;
+            }
 
             //Overwrite with original receiver array if not template
-            if (!metadataFlag) newReceiverArray = receiverArray;
+            if (!metadataFlag) {
+                newReceiverArray = receiverArray;
+            }
 
             //Overwrite with original receiver array if Whatsapp message with no metadata
             if (scheduleObj.psnotchn == "WAP" && _.isEmpty(scheduleObj.psmsgbdy)) {
@@ -537,8 +545,10 @@ async function sendScheduledNotification(scheduleObj) {
             if (scheduleObj.psnotchn == "EML" || scheduleObj.psnotchn == "EMLE") {
                 let toSend = [];
                 //let toSendNotFound = [];
+                let templateCode = "";
                 if (template) {
                     if (receivers.members_lang.length > 0) {
+                        templateCode = template.psnotcde;
                         toSend = await common.formatEmailRecvContent(receivers.members_lang, template, "");
                     }
                     // if (receivers.not_found.length > 0) {
@@ -583,8 +593,20 @@ async function sendScheduledNotification(scheduleObj) {
                     // }
                 }
 
+                let logHeader = uuidv4();
+                let successCount = 0;
+                let failCount = 0;
                 if (toSend.length > 0) {
                     let replaceMetadataWithValue = "";
+                    let logCreateObj = {
+                        parentRef: logHeader,
+                        template_code: templateCode,
+                        channel: "EML",
+                        caller: "SYS",
+                        segmentCode: scheduleObj.pssegcde,
+                        notCategory: notificationCategory,
+                    };
+                    await createOrUpdateLogHeader(logCreateObj, "ADD");
                     for (var i = 0; i < toSend.length; i++) {
                         let toSendObj = toSend[i];
                         for (var j = 0; j < toSendObj.receivers.length; j++) {
@@ -629,13 +651,20 @@ async function sendScheduledNotification(scheduleObj) {
                                 content: replaceMetadataWithValue.content,
                                 object: toSendObj.object,
                                 language: toSendObj.language,
-                                attachment: toSendObj.attachment
+                                attachment: toSendObj.attachment,
+                                originalContent: toSendObj.content
                             }];
 
-                            await common.bulkSendEmail(toSendByRecipients, "SCH", "SYS", comChannelCode, scheduleObj.psnotcde, scheduleObj.pssegcde, scheduleObj.psnotchn, notificationCategory).catch(err => {
+                            let sendResult = await common.bulkSendEmail(toSendByRecipients, "SCH", "SYS", comChannelCode, scheduleObj.psnotcde, scheduleObj.pssegcde, scheduleObj.psnotchn, notificationCategory, logHeader).catch(err => {
                                 console.log("Send Email Error", err);
                                 return { error: "Send Email Error" }
                             });
+
+                            if (sendResult && sendResult.isSuccess) {
+                                successCount++;
+                            } else {
+                                failCount++;
+                            }
                         }
                     }
                 }
@@ -645,6 +674,13 @@ async function sendScheduledNotification(scheduleObj) {
                 //         console.log("Send Email Error", err);
                 //     });
                 // }
+
+                let logUpdateObj = {
+                    parentRef: logHeader,
+                    sent: successCount,
+                    failed: failCount
+                }
+                await createOrUpdateLogHeader(logUpdateObj, "UPD");
                 return { result: "Success" };
             } else if (scheduleObj.psnotchn == "PSH") {
                 // Find Receiver Push Token
@@ -688,6 +724,22 @@ async function sendScheduledNotification(scheduleObj) {
 
                 if (toSend.length > 0) {
                     let replaceMetadataWithValue = "";
+                    let logHeader = uuidv4();
+                    let successCount = 0;
+                    let failCount = 0;
+                    let logCreateObj = {
+                        parentRef: logHeader,
+                        template_code: templateCode,
+                        channel: "PSH",
+                        caller: "SYS",
+                        segmentCode: scheduleObj.pssegcde,
+                        pushNotType: pushNotType,
+                        pushNotSubType: pushNotSubType,
+                        pushNotkeyBody: toSend[0].pskeybdy,
+                        notCategory: notificationCategory,
+                    };
+                    await createOrUpdateLogHeader(logCreateObj, "ADD");
+
                     for (var i = 0; i < toSend.length; i++) {
                         let toSendObj = toSend[i];
                         for (var j = 0; j < toSendObj.receivers.length; j++) {
@@ -737,15 +789,29 @@ async function sendScheduledNotification(scheduleObj) {
                                 type: toSendObj.type,
                                 pskeybdy: toSendObj.pskeybdy,//For history purpose
                                 msgUrl: toSendObj.msgUrl,
-                                attachment: toSendObj.attachment
+                                attachment: toSendObj.attachment,
+                                originalContent: toSendObj.content
                             }];
 
-                            await common.osSendPush(toSendByRecipients, "", templateCode, pushNotType == 'ACTION' ? true : false, "SYS", "", scheduleObj.pssegcde, pushNotType, pushNotSubType, toSend.pskeybdy, notificationCategory, "SCH").catch(err => {
+                            let sendResult = await common.osSendPush(toSendByRecipients, "", templateCode, pushNotType == 'ACTION' ? true : false, "SYS", "", scheduleObj.pssegcde, pushNotType, pushNotSubType, toSendObj.pskeybdy, notificationCategory, "SCH", logHeader).catch(err => {
                                 console.log("Send Push Notification Error", err.response && err.response.data ? err.response.data : err.response);
-                                return { error: "Send Push Notification Error" }
+                                //return { error: "Send Push Notification Error" }
                             })
+
+                            if (sendResult && sendResult.isSuccess) {
+                                successCount++;
+                            } else {
+                                failCount++;
+                            }
                         }
                     }
+
+                    let logUpdateObj = {
+                        parentRef: logHeader,
+                        sent: successCount,
+                        failed: failCount
+                    }
+                    await createOrUpdateLogHeader(logUpdateObj, "UPD");
                 }
                 return { result: "Success" };
             } else if (scheduleObj.psnotchn == "WAP") {
@@ -756,6 +822,22 @@ async function sendScheduledNotification(scheduleObj) {
                         }, raw: true
                     });
                     if (!channel) return returnError(req, 500, "CHANNELNOTFOUND", res);
+
+                    let logHeader = uuidv4();
+                    let successCount = 0;
+                    let failCount = 0;
+
+                    if (receivers.members_lang.length > 0 || receivers.not_found.length > 0) {
+                        let logCreateObj = {
+                            parentRef: logHeader,
+                            template_code: template.psnotcde,
+                            notCategory: notificationCategory,
+                            channel: "WAP",
+                            caller: 'SYS'
+                        };
+                        await createOrUpdateLogHeader(logCreateObj, "ADD");
+                    }
+
                     if (receivers.members_lang.length > 0) {
                         let toSend = await common.formatWhatsappRecvContent(receivers.members_lang, template, {});
                         if (toSend.length > 0) {
@@ -805,9 +887,15 @@ async function sendScheduledNotification(scheduleObj) {
                                         language: toSendObj.language,
                                     }];
 
-                                    await common.infoBipWhatsapp(toSendByRecipients, template, 'SCH', 'SYS', channel).catch(err => {
+                                    let sendResult = await common.infoBipWhatsapp(toSendByRecipients, template, 'SCH', 'SYS', channel, logHeader).catch(err => {
                                         console.log("Send Whatsapp Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
                                     });
+
+                                    if (sendResult && sendResult.isSuccess) {
+                                        successCount++;
+                                    } else {
+                                        failCount++;
+                                    }
                                 }
                             }
                         }
@@ -828,13 +916,26 @@ async function sendScheduledNotification(scheduleObj) {
                                 }];
 
                                 if (toSendObj.content == "") {
-                                    await common.infoBipWhatsapp(toSendByRecipients, template, 'SCH', 'SYS', channel).catch(err => {
+                                    let sendResult = await common.infoBipWhatsapp(toSendByRecipients, template, 'SCH', 'SYS', channel, logHeader).catch(err => {
                                         console.log("Send Whatsapp Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
                                     });
+
+                                    if (sendResult && sendResult.isSuccess) {
+                                        successCount++;
+                                    } else {
+                                        failCount++;
+                                    }
                                 }
                             }
                         }
                     }
+
+                    let logUpdateObj = {
+                        parentRef: logHeader,
+                        sent: successCount,
+                        failed: failCount
+                    }
+                    await createOrUpdateLogHeader(logUpdateObj, "UPD");
                     return { result: "Success" };
                 } else {
                     return { error: "Template Not Found" }
@@ -1259,6 +1360,56 @@ function calculateNextScheduleDate(startDate, freqCode, freqValue) {
         }
     }
     return scheduledDate;
+}
+
+function createOrUpdateLogHeader(dataObj, action) {
+    return new Promise(async (resolve, reject) => {
+        if (_.isEmpty(dataObj)) return reject("Empty Data Not allowed");
+        let parentRef = "";
+        if (dataObj.parentRef && dataObj.parentRef != "") parentRef = dataObj.parentRef;
+
+        if (action == "ADD") {
+            await psnotdvh.create({
+                psnothrf: dataObj.parentRef,
+                psnotcde: dataObj.template_code,
+                psnotchn: dataObj.channel,//"PSH",
+                psnotpic: dataObj.caller,
+                pssegcde: dataObj.segmentCode,
+                psmsptyp: dataObj.pushNotType,
+                psmspstp: dataObj.pushNotSubType,
+                pskeybdy: dataObj.pushNotkeyBody,
+                psnotcat: dataObj.notCategory,
+            });
+            return resolve({ result: true });
+        } else {
+            await psnotdvh.findOne({
+                where: {
+                    psnothrf: parentRef
+                }, raw: true
+            }).then(async (notdvh) => {
+                if (notdvh) {
+                    await psnotdvh.update(
+                        {
+                            psnotscn: dataObj.sent,
+                            psnotfcn: dataObj.failed,
+                            psnotist: "CMP",
+                            psnotext: "",
+                            psnotdvd: new Date(),
+                            psnotcmd: new Date(),
+                        },
+                        {
+                            where: {
+                                psnothrf: parentRef
+                            }
+                        }
+                    );
+                    return resolve({ result: true });
+                } else {
+                    return reject("Notification Log Header Not Found");
+                }
+            });
+        }
+    });
 }
 
 module.exports = {
