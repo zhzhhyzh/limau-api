@@ -232,8 +232,8 @@ exports.list = async (req, res) => {
       if(trans) obj.pstrndsc = trans.pstrndsc
     }
 
-    obj.psrqtstd = await common.formatDateTime(obj.psrqtstd, "12");
-    obj.psrqtmkd = await common.formatDate(obj.psrqtmkd, "-");
+    obj.psrqtstd = await common.formatDate(obj.psrqtstd, "-");
+    obj.psrqtmkd = await common.formatDateTime(obj.psrqtmkd, "12");
 
     newRows.push(obj);
   }
@@ -381,15 +381,14 @@ exports.approve = async (req, res) => {
           })
           .then(async () => {
             let errFlag = false;
-
+let url =  "http://localhost:"+process.env.PORT+"/api/"+
+  (req.body.psrqtsts === "APV"
+    ? cmkpar.pscmkaac
+    : cmkpar.pscmkrac)
             if (req.body.psrqtsts === "REJ" || req.body.psrqtsts === "APV") {
               await axios
                 .post(
-                  `${"http://localhost:"+process.env.PORT+"/api/"+
-                    req.body.psrqtsts === "APV"
-                      ? cmkpar.pscmkaac
-                      : cmkpar.pscmkrac
-                  }`,
+                 url,
                   JSON.parse(req.body.psrqtbdy),
                   {
                     headers: {
