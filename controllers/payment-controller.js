@@ -57,7 +57,7 @@ exports.payment_history = async (req, res) => {
       let payment_status = obj.status;
 
       newRows.push({
-        policy_number, payment_type, payment_date, payment_amount, payment_status
+        policy_number, payment_type, payment_date, payment_amount, payment_status, payment_method: obj.paymentMethod
       });
     }
   }
