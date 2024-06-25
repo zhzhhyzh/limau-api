@@ -870,7 +870,7 @@ async function appendStart(req, filename, date, type, deliveryType = "") {
     });
 }
 
-async function writeLog(hostname, url, caller, party, type, body) {
+async function writeLog(hostname, url, caller, party, type, body, header, mode) {
   return new Promise(async (resolve, reject) => {
     let ref = uuidv4();
     try {
@@ -881,11 +881,14 @@ async function writeLog(hostname, url, caller, party, type, body) {
           logapinm: url,
           logerrcd: "",
           logerrds: "",
+          logheadr: JSON.stringify(header),
           logincom: type == "T" ? JSON.stringify(body) : "",
           logoutgg: type == "T" ? "" : JSON.stringify(body),
           logcallr: caller && !_.isEmpty(caller) ? caller : "",
           logparty: party,
           logctype: type,
+          logamode: mode ? mode : "GET",
+          logatype: "OUTGOING"
         })
         .then(() => {
           return resolve(ref);
@@ -895,6 +898,36 @@ async function writeLog(hostname, url, caller, party, type, body) {
           logging("ERR", err);
           return reject(err);
         });
+    } catch (err) {
+      return reject(err);
+    }
+  });
+}
+
+async function writeResponseLog(ref, url, body, status, error, errdsc, type, caller, party, header, mode) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      routelog
+        .create({
+          logrefnm: ref,
+          logapinm: url,
+          logheadr: JSON.stringify(header),
+          logerrcd: error && !_.isEmpty(error) ? error : "",
+          logerrds: errdsc && !_.isEmpty(errdsc) ? JSON.stringify(errdsc) : "",
+          logincom: type == "T" ? JSON.stringify(body) : "",
+          logoutgg: type == "T" ? "" : JSON.stringify(body),
+          logcallr: caller && !_.isEmpty(caller) ? caller : "",
+          logparty: party,
+          logctype: type,
+          logstats: status,
+          logamode: mode ? mode : "GET",
+          logatype: "INCOMING"
+        }).then(() => {
+          return resolve(true);
+        }).catch((err) => {
+          return reject(err);
+        })
+
     } catch (err) {
       return reject(err);
     }
@@ -946,7 +979,7 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
         caller,
         callerType,
         "C",
-        body
+        body, header
       ).catch(async (err) => {
         //Write Log Error
         logging("ERR", err);
@@ -987,6 +1020,11 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
 
 async function postAPI(url, body, header, caller, callerType, method) {
   return new Promise(async (resolve, reject) => {
+    let api_mode = "POST";
+    if (method && method == 'U') api_mode = 'PUT';
+    else if (method && method == 'D') api_mode = 'DELETE';
+    else if (method && method == 'A') api_mode = 'PATCH';
+
     // Write Outgoing Log
     let ref = await writeLog(
       "hostname",
@@ -994,7 +1032,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
       caller,
       callerType,
       "C",
-      body
+      body, header, api_mode
     ).catch(async (err) => {
       //Write Log Error
       logging("ERR", err);
@@ -1015,39 +1053,34 @@ async function postAPI(url, body, header, caller, callerType, method) {
               },
           })
           .then(async (response) => {
+            let status = response.Status ? response.Status : response.status ? response.status : "";
             response = response.data;
             // Write Response Log
             if (ref)
-              await updateLog(
-                response.Status,
-                ref,
-                response.Result
-                  ? JSON.stringify(response.Result)
-                  : response.data
-                    ? JSON.stringify(response.data)
-                    : "",
+              await writeResponseLog(ref, url, response.Result
+                ? JSON.stringify(response.Result)
+                : response.data
+                  ? JSON.stringify(response.data)
+                  : "",
+                status,
                 response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
                 response.Errors ? response.Errors : "",
-                "C"
+                "C", caller, callerType, header, "PUT"
               );
             logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Put :" + url);
             return resolve(response);
           })
           .catch(async (err) => {
             if (ref)
-              await updateLog(
-                err.response.Status,
-                ref,
-                err.response.Result
-                  ? JSON.stringify(err.response.Result)
-                  : err.response.data
-                    ? JSON.stringify(err.response.data)
-                    : "",
-                err.response.Errors && err.response.Errors.length > 0
-                  ? "APIERROR"
+              await writeResponseLog(ref, url, response.Result
+                ? JSON.stringify(response.Result)
+                : response.data
+                  ? JSON.stringify(response.data)
                   : "",
-                err.response.Errors ? err.response.Errors : "",
-                "C"
+                response.Status,
+                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
+                response.Errors ? response.Errors : "",
+                "C", caller, callerType, header, "PUT"
               );
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Put :" + url);
             return reject(err);
@@ -1066,20 +1099,20 @@ async function postAPI(url, body, header, caller, callerType, method) {
               },
           })
           .then(async (response) => {
+            let status = response.Status ? response.Status : response.status ? response.status : "";
+
             response = response.data;
             // Write Response Log
             if (ref)
-              await updateLog(
-                response.Status,
-                ref,
-                response.Result
-                  ? JSON.stringify(response.Result)
-                  : response.data
-                    ? JSON.stringify(response.data)
-                    : "",
+              await writeResponseLog(ref, url, response.Result
+                ? JSON.stringify(response.Result)
+                : response.data
+                  ? JSON.stringify(response.data)
+                  : "",
+                status,
                 response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
                 response.Errors ? response.Errors : "",
-                "C"
+                "C", caller, callerType, header, "PATCH"
               );
             logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Patch :" + url);
             return resolve(response);
@@ -1107,7 +1140,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
         logging("ROUTING", "Request [" + new Date().toLocaleString() + "] Delete :" + url);
         // Delete Request
         await axios
-          .delete(url, body, {
+          .delete(url, {
             headers: header
               ? header
               : {
@@ -1117,23 +1150,24 @@ async function postAPI(url, body, header, caller, callerType, method) {
               },
           })
           .then(async (response) => {
+            let status = response.Status ? response.Status : response.status ? response.status : "";
+
             response = response.data;
             // Write Response Log
             if (ref)
-              await updateLog(
-                response.Status,
-                ref,
-                response.Result
-                  ? JSON.stringify(response.Result)
-                  : response.data
-                    ? JSON.stringify(response.data)
-                    : "",
+              await writeResponseLog(ref, url, response.Result
+                ? JSON.stringify(response.Result)
+                : response.data
+                  ? JSON.stringify(response.data)
+                  : "",
+                status,
                 response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
                 response.Errors ? response.Errors : "",
-                "C"
+                "C", caller, callerType, header, "DELETE"
               );
+
             logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Delete :" + url);
-            return resolve(response);
+            return resolve(true);
           })
           .catch(async (err) => {
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Delete :" + url);
@@ -1154,20 +1188,20 @@ async function postAPI(url, body, header, caller, callerType, method) {
             },
         })
         .then(async (response) => {
+          let status = response.Status ? response.Status : response.status ? response.status : "";
+
           response = response.data;
           // Write Response Log
           if (ref)
-            await updateLog(
-              response.Status,
-              ref,
-              response.Result
-                ? JSON.stringify(response.Result)
-                : response.data
-                  ? JSON.stringify(response.data)
-                  : "",
+            await writeResponseLog(ref, url, response.Result
+              ? JSON.stringify(response.Result)
+              : response.data
+                ? JSON.stringify(response.data)
+                : "",
+              status,
               response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
               response.Errors ? response.Errors : "",
-              "C"
+              "C", caller, callerType, header, "POST"
             );
 
           logging("ROUTING", "Response [" + new Date().toLocaleString() + "] Post :" + url);
@@ -1176,7 +1210,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
         .catch(async (err) => {
           if (ref)
             await updateLog(
-              err.response.Status,
+              err.response.Status ? err.response.Status : "500",
               ref,
               err.response.Result
                 ? JSON.stringify(err.response.Result)
@@ -4201,5 +4235,6 @@ module.exports = {
   extractFilesFromZip,
   csvParse,
   getTemplateInformation,
-  filterByNotificationPermission
+  filterByNotificationPermission,
+  writeResponseLog
 };

@@ -612,7 +612,7 @@ async function credit_transaction(
         }
 
         // Check if need to deduct pending expiry transaction
-        if (redp_trx_ref.length > 0) {
+        if (redp_trx_ref && redp_trx_ref.length > 0) {
           for (var i = 0; i < redp_trx_ref.length; i++) {
             let obj = redp_trx_ref[i];
 
@@ -2307,8 +2307,7 @@ async function sort_account_by_pending_expiry(accounts) {
 function get_account_types(cashable_indicator) {
   return new Promise(async (resolve, reject) => {
     let products = await psrwprdp.findAll({
-      raw: true,
-      attributes: ["psprdcde"],
+      raw: true, attributes: ['psprdcde', 'psprdcid']
     });
 
     let prd = [];
@@ -2602,6 +2601,76 @@ async function fc_profiling(member_id, start, end) {
   });
 }
 
+function get_cashable_account_with_balance(policy_id) {
+  return new Promise(async (resolve, reject) => {
+    let account_types = await get_account_types(true);
+
+    // Find Accounts
+    let accounts = await psrwdacn.findAll({
+      where: {
+        psrwpoid: policy_id,
+        psrwaprd: account_types
+      }, raw: true
+    });
+
+    let newRows = [];
+    for (var i = 0; i < accounts.length; i++) {
+      let acc = accounts[i];
+      if (parseFloat(acc.psrwacbl) > 0)
+        newRows.push({
+          account_number: acc.psrwaccn, account_balance: acc.psrwacbl
+        })
+    }
+
+    return resolve(newRows);
+  })
+}
+
+function transaction_reversal(transaction_ref) {
+  return new Promise(async (resolve, reject) => {
+    let trx = await psrwdtrx.findOne({
+      where: {
+        pstrxref: transaction_ref
+      }, raw: true
+    });
+
+    if (trx) {
+      // Find Transaction TC
+      let trx_tc = await pstrnscd.findOne({
+        where: {
+          pstrnscd: trx.pstrxtcd
+        }, raw: true, attributes: ['pstrnscd', 'pstrnrev']
+      });
+      if (!trx_tc) return resolve(false);
+
+      // Find Reversal TC
+      let reversal_tc = await pstrnscd.findOne({
+        where: {
+          pstrnscd: trx_tc.pstrnrev
+        }, raw: true, attributes: ['pstrnscd']
+      });
+      if (!reversal_tc) return resolve(false);
+
+      // Find Transacted Member
+      let transacted_member = await psrwdmbr.findOne({
+        where: {
+          psrwmuid: trx.psrwmuid
+        }, raw: true, attributes: ['psrwluid']
+      });
+      if (!transacted_member) return resolve(false);
+
+      // Perform Reversal
+      await credit_transaction(
+        transacted_member.psrwluid,
+        trx.psrwaccn,
+        reversal_tc.pstrnscd,
+        trx.pstrxamt,
+        transacted_member.psrwluid,
+        trx.pstrxrmk, "", "", trx.psrwpoid).then(() => { return resolve(true) });
+    } else return resolve(false);
+  })
+}
+
 module.exports = {
   issue_fc,
   calculate_balance,
@@ -2636,4 +2705,6 @@ module.exports = {
   format_header,
   cashable_noncashable_inquiry_by_policy,
   fc_profiling,
+  get_cashable_account_with_balance,
+  transaction_reversal
 };
