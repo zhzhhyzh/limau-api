@@ -381,15 +381,14 @@ exports.approve = async (req, res) => {
           })
           .then(async () => {
             let errFlag = false;
-
+let url =  "http://localhost:"+process.env.PORT+"/api/"+
+  (req.body.psrqtsts === "APV"
+    ? cmkpar.pscmkaac
+    : cmkpar.pscmkrac)
             if (req.body.psrqtsts === "REJ" || req.body.psrqtsts === "APV") {
               await axios
                 .post(
-                  `${"http://localhost:"+process.env.PORT+"/api/"+
-                    req.body.psrqtsts === "APV"
-                      ? cmkpar.pscmkaac
-                      : cmkpar.pscmkrac
-                  }`,
+                 url,
                   JSON.parse(req.body.psrqtbdy),
                   {
                     headers: {
