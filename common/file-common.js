@@ -32,7 +32,7 @@ function generateS3URL(filename, download) {
       const bucketName = process.env.AWS_S3_DIGITEC_BUCKET;
       let path = await path_mapping(file.psdoctyp);
       path = path.substring(2, path.length);
-      
+
       const objectKey = path + filename;
       const params = {
         Bucket: bucketName,
@@ -90,8 +90,7 @@ function uploadS3Object(docmas_object, destination) {
     const filePath = path.join(basePath, docmas_object.psdocfnm);
 
     // Path to the folder you want to upload to
-    const destinationPath = await path_mapping(type);
-    destinationPath = destinationPath.replace(/\./g, "");
+    destination = destination.substring(2, destination.length);
 
     // Read the file
     const fileStream = fs.createReadStream(filePath);
