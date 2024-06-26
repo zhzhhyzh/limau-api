@@ -31,7 +31,8 @@ function generateS3URL(filename, download) {
     if (file) {
       const bucketName = process.env.AWS_S3_DIGITEC_BUCKET;
       let path = await path_mapping(file.psdoctyp);
-
+      path = path.substring(2, path.length);
+      
       const objectKey = path + filename;
       const params = {
         Bucket: bucketName,
@@ -49,7 +50,7 @@ function generateS3URL(filename, download) {
           return reject("UNEXPECTEDERROR")
         }
 
-        let file_type = psdocmas.psdocext;
+        let file_type = file.psdocext;
         file_type = file_type.substring(1, file_type.length);
         file_type = await file_type_identify(file_type);
 
