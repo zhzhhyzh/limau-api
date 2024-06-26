@@ -73,6 +73,7 @@ const constant = require("../constant/generalConfig");
 // Common
 const rc = require("../common/redis");
 const onesignal = require("../common/onesignal");
+const file_common = require("../common/file-common");
 
 const general = require("../common/general");
 const connection = require("../common/db");
@@ -2457,11 +2458,22 @@ async function send_push(
 async function writeImage(from, to, filename /*, org_filename*/, user, type) {
   return new Promise(async (resolve, reject) => {
     try {
+      // Get File Object
+      let docmas = await psdocmas.findOne({
+        where: {
+          psdocfnm: filename
+        }, raw: true
+      });
+      if (!docmas) return reject("DOCUMENTNOTFOUND");
+
       // Find File
       let exists = fs.existsSync(from + "/" + filename);
       if (exists) {
         // Move File
-        fs.renameSync(from + "/" + filename, to + "/" + filename);
+        await file_common.uploadS3Object(docmas);
+        // fs.renameSync(from + "/" + filename, to + "/" + filename);
+
+
         // error, "then" is undefined
         // .then(
         // async () => {
