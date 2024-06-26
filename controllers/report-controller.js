@@ -1657,7 +1657,7 @@ exports.generateRewardReport = async (req, res) => {
         }
       }
 
-      option.psmbruid = member.psmbruid;
+      option.psmbruid = member.psrwmuid;
       if (req.body.psprccde) option.psprccde = req.body.psprccde;
       option.psprcrst = "CMP";
 
@@ -1737,27 +1737,32 @@ exports.generateRewardReport = async (req, res) => {
       let account = await psrwdacn.findOne({ where: option2, raw: true });
       option.psrwaccn = account.psrwaccn;
     }
-
+    option.psrwmuid = req.body.psrwmuid
     let transactions = await psrwdtrx.findAll({ where: option, raw: true });
 
     for (var i = 0; i < transactions.length; i++) {
       let transaction = transactions[i];
       let obj = {};
 
-      obj.pstrxdat = transaction.pstrxdat;
+      obj.pstrxdat = await common.formatDate(transaction.pstrxdat,"-");
       let tranCode = await pstrnscd.findOne({
-        where: { pstrnscd: transaction.pstrnscd },
+        where: { pstrnscd: transaction.pstrxtcd },
         raw: true,
       });
-      obj.pstrnscd = tranCode.pstrnscd;
+      obj.pstrxtcd = transaction.pstrxtcd;
       if (tranCode.pstrnaf1 === "BAL") {
-        obj.earned = tranCode.pstrxamt;
+        obj.earned = ""
+        if(tranCode.pstrndcr==="DR") obj.earned+="-"
+        obj.earned = transaction.pstrxamt;
       } else {
-        obj.unearned = tranCode.pstrxamt;
+        obj.unearned = ""
+        if(tranCode.pstrndcr==="DR") obj.unearned+="-"
+        obj.unearned = transaction.pstrxamt;
       }
-      obj.pstrxerb = tranCode.pstrxerb;
-      obj.pstrxurb = tranCode.pstrxurb;
+      obj.pstrxerb = transaction.pstrxerb;
+      obj.pstrxurb = transaction.pstrxurb;
       obj.pstrxutz = transaction.pstrxutz;
+      rows.push(obj)
     }
   }
 
@@ -2100,7 +2105,7 @@ exports.generateRewardReport = async (req, res) => {
     title = `Member ID: ${req.body.psrwmuid}`;
     if (req.body.psrwpoid)
       datePrinted +=
-        "\nPolicy No.:" + req.body.psrwpoid + " Vehicle No." + policy.psrwaveh;
+        "\nPolicy No.:" + req.body.psrwpoid + " Vehicle No.:" + policy.psrwaveh;
     if (req.body.psrwaprd)
       datePrinted += "\nProduct Code:" + req.body.psrwaprd;
 
