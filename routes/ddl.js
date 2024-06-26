@@ -552,7 +552,7 @@ router.get("/psrwdmbr", authenticateRoute, async (req, res) => {
     });
     obj.psrwmuid = member.psrwmuid;
     obj.psrwmbnm = member.psrwmbnm;
-    obj.psrwdpol = policie
+    obj.psrwdpol = policies
     
     rows.push(obj)
       }
