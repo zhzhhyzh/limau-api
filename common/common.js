@@ -2470,7 +2470,7 @@ async function writeImage(from, to, filename /*, org_filename*/, user, type) {
       let exists = fs.existsSync(from + "/" + filename);
       if (exists) {
         // Move File
-        await file_common.uploadS3Object(docmas);
+        await file_common.uploadS3Object(docmasm, to);
         // fs.renameSync(from + "/" + filename, to + "/" + filename);
 
 
