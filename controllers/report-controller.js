@@ -1575,10 +1575,10 @@ exports.generateRewardReport = async (req, res) => {
       let member = members[i];
       let member_id = member.psrwmuid;
 
-      let year_start = req.query.year_start;
-      let month_start = req.query.month_start;
-      let year_end = req.query.year_end;
-      let month_end = req.query.month_end;
+      let year_start = req.body.year_start;
+      let month_start = req.body.month_start;
+      let year_end = req.body.year_end;
+      let month_end = req.body.month_end;
 
       for (var j = year_start; j <= year_end; j++) {
         let start = new Date();
@@ -1658,7 +1658,7 @@ exports.generateRewardReport = async (req, res) => {
       }
 
       option.psmbruid = member.psmbruid;
-      if (req.query.psprccde) option.psprccde = req.query.psprccde;
+      if (req.body.psprccde) option.psprccde = req.body.psprccde;
       option.psprcrst = "CMP";
 
       let mbrprcs = await psmbrprc.findAll({
@@ -1703,7 +1703,7 @@ exports.generateRewardReport = async (req, res) => {
       };
     }
 
-    if (req.query.psprccde) option.psprccde = req.query.psprccde;
+    if (req.body.psprccde) option.psprccde = req.body.psprccde;
 
     let promos = await psrwprcp.findAll({
       option,
@@ -1728,12 +1728,12 @@ exports.generateRewardReport = async (req, res) => {
     }
   } else if (rpt_type == "MBRSTA") {
     let option = {};
-    if (req.query.psrwpoid) option.psrwpoid = req.query.psrwpoid;
-    if (req.query.psrwaprd) {
+    if (req.body.psrwpoid) option.psrwpoid = req.body.psrwpoid;
+    if (req.body.psrwaprd) {
       let option2 = {};
-      option2.psrwaprd = req.query.psrwaprd;
-      if (req.query.psrwpoid) option2.psrwpoid = req.query.psrwpoid;
-      option2.psrwmuid = req.query.psrwmuid;
+      option2.psrwaprd = req.body.psrwaprd;
+      if (req.body.psrwpoid) option2.psrwpoid = req.body.psrwpoid;
+      option2.psrwmuid = req.body.psrwmuid;
       let account = await psrwdacn.findOne({ where: option2, raw: true });
       option.psrwaccn = account.psrwaccn;
     }
@@ -2074,14 +2074,14 @@ exports.generateRewardReport = async (req, res) => {
     const formattedDate = await formatDateTime2(currentDate);
     title = `Date Printed: ${formattedDate}`;
   } else if (rpt_type == "MBRSTA") {
-    let member = await psrwdmbr.findOne({
-      where: { psrwmuid: req.query.psrwmuid },
-      raw: true,
-      order: ["psrwmuid"],
-    });
+    // let member = await psrwdmbr.findOne({
+    //   where: { psrwmuid: req.body.psrwmuid },
+    //   raw: true,
+    //   order: ["psrwmuid"],
+    // });
 
     let policy = await psrwdpol.findOne({
-      where: { psrwpoid: req.query.psrwpoid },
+      where: { psrwpoid: req.body.psrwpoid },
       raw: true,
       attributes: ["psrwaveh"],
     });
@@ -2097,12 +2097,12 @@ exports.generateRewardReport = async (req, res) => {
     const formattedDate = await formatDateTime2(currentDate);
 
     var datePrinted = `Date Printed: ${formattedDate}`;
-    title = `Member ID: ${req.query.psrwmuid}`;
-    if (req.query.psrwpoid)
+    title = `Member ID: ${req.body.psrwmuid}`;
+    if (req.body.psrwpoid)
       datePrinted +=
-        "\nPolicy No.:" + req.query.psrwpoid + " Vehicle No." + policy.psrwaveh;
-    if (req.query.psrwaprd)
-      datePrinted += "\nProduct Code:" + req.query.psrwaprd;
+        "\nPolicy No.:" + req.body.psrwpoid + " Vehicle No." + policy.psrwaveh;
+    if (req.body.psrwaprd)
+      datePrinted += "\nProduct Code:" + req.body.psrwaprd;
 
     if (from) {
       title += "\nFrom Date:" + (await common.formatDate(from, "/"));
