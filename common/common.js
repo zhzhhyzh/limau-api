@@ -3087,7 +3087,8 @@ async function bulkSendEmail(
   template_code,
   segmentCode,
   notChannel,
-  notCategory
+  notCategory,
+  logHeader
 ) {
   return new Promise(async (resolve, reject) => {
     let chn = await pschnpar.findOne({
@@ -3108,8 +3109,13 @@ async function bulkSendEmail(
             template_code,
             segmentCode,
             notChannel,
-            notCategory
-          )
+            notCategory,
+            logHeader
+          ).then((result) => {
+            let isSuccess = false;
+            if (result && result.isSuccess) isSuccess = result.isSuccess;
+            return resolve({ result: true, isSuccess });
+          })
           .catch((err) => {
             return reject(err);
           });
@@ -3135,10 +3141,12 @@ async function osSendPush(
   pushNotSubType,
   pushNotkeyBody,
   notCategory,
-  type
+  type,
+  logHeader
 ) {
   return new Promise(async (resolve, reject) => {
     try {
+      let isSuccess = false;
       let receiverObj = receiver_object;
       let filteredReceiverObj = [];
 
@@ -3152,7 +3160,7 @@ async function osSendPush(
           console.log("No Recipient Found");
           return resolve(true);
         }
-      } else{
+      } else {
         filteredReceiverObj = receiverObj;
       }
 
@@ -3184,18 +3192,23 @@ async function osSendPush(
       };
 
       // Write Header Log
-      let pRef = uuidv4();
-      await psnotdvh.create({
-        psnothrf: pRef,
-        psnotcde: template_code,
-        psnotchn: "PSH",
-        psnotpic: caller,
-        pssegcde: segmentCode,
-        psmsptyp: pushNotType,
-        psmspstp: pushNotSubType,
-        pskeybdy: pushNotkeyBody,
-        psnotcat: notCategory,
-      });
+      let pRef = "";
+      if (logHeader && logHeader != "") {
+        pRef = logHeader;
+      } else {
+        pRef = uuidv4();
+        await psnotdvh.create({
+          psnothrf: pRef,
+          psnotcde: template_code,
+          psnotchn: "PSH",
+          psnotpic: caller,
+          pssegcde: segmentCode,
+          psmsptyp: pushNotType,
+          psmspstp: pushNotSubType,
+          pskeybdy: pushNotkeyBody,
+          psnotcat: notCategory,
+        });
+      }
 
       // Calculate Receivers Count
       let sent = 0;
@@ -3324,6 +3337,7 @@ async function osSendPush(
             if (response.data.errors && response.data.errors.length > 0)
               error_push = true;
             if (!error_push) {
+              isSuccess = true;
               sent = sent + recv.receivers_uid.length;
               for (var i = 0; i < recv.receivers_uid.length; i++) {
                 let obj = recv.receivers_uid[i];
@@ -3354,29 +3368,31 @@ async function osSendPush(
           })
           .catch((error) => {
             console.log(error.response.data.errors)
-            //return reject(error);
+            // return error;
           });
       }
 
-      await psnotdvh.update(
-        {
-          psnotscn: sent, // - warning_user.length,
-          psnotfcn: failed, //warning_user.length,
-          psnotist: "CMP",
-          psnotext: "",
-          psnotdvd: new Date(),
-          psnotcmd: new Date(),
-        },
-        {
-          where: {
-            psnothrf: pRef,
+      if (!logHeader || logHeader == "") {
+        await psnotdvh.update(
+          {
+            psnotscn: sent, // - warning_user.length,
+            psnotfcn: failed, //warning_user.length,
+            psnotist: "CMP",
+            psnotext: "",
+            psnotdvd: new Date(),
+            psnotcmd: new Date(),
           },
-        }
-      );
+          {
+            where: {
+              psnothrf: pRef,
+            },
+          }
+        );
+      }
 
-      return resolve(true);
+      return resolve({ result: true, isSuccess: isSuccess });
     } catch (error) {
-      // console.error("Error Executing Push Notification", error && error.response ? error.response.data ? error.response.data : error.response : error);
+      //console.error("Error Executing Push Notification", error && error.response ? error.response.data ? error.response.data : error.response : error);
       return resolve(false);
     }
   });
@@ -3800,111 +3816,113 @@ async function shortenURL(url) {
   });
 }
 
-async function infoBipWhatsapp(receiver_object, template, type, sender, channel) {
+async function infoBipWhatsapp(receiver_object, template, type, sender, channel, logHeader) {
   return new Promise(async (resolve, reject) => {
-    //let url = channel.pschnenp + "/whatsapp/1/message/template";
-    let url = "https://" + channel.pschnenp + "/whatsapp/1/message/template";
-    let headers = {
-      "Authorization": "App " + channel.pschnapk,
-      "Content-Type": "application/json",
-      "Accept": "application/json"
-    }
+    try {
+      let isSuccess = false;
+      //let url = channel.pschnenp + "/whatsapp/1/message/template";
+      let url = "https://" + channel.pschnenp + "/whatsapp/1/message/template";
+      let headers = {
+        "Authorization": "App " + channel.pschnapk,
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      }
 
-    // Write Header
-    let pRef = uuidv4();
-    await psnotdvh.create({
-      psnothrf: pRef,
-      psnotcde: template.psnotcde ? template.psnotcde : "",
-      psnotchn: "WAP",
-      psnotpic: sender
-    });
-
-    // Calculate Receivers Count
-    let sent = 0;
-    let failed = 0;
-
-    for (var i = 0; i < receiver_object.length; i++) {
-      let recv = receiver_object[i];
-      // Check Receiver Preferred Language
-      let recipient = recv.receivers;
-      for (var z = 0; z < recipient.length; z++) {
-        let to = recipient[z];
-        let body = {
-          messages: [{
-            "from": channel.pschnunm,
-            "to": to,
-            "messageId": pRef,
-            "content": {
-              "templateName": recv.externalTemplateName,
-              "templateData": {
-                "body": {
-                  "placeholders": recv.metadata
-                }
-              },
-              "language": recv.language == "1" ? "en" : recv.language == "2" ? "ms" : "zh_CN"
-            }
-          }
-          ]
-        }
-
-        await postAPI(url, body, headers, sender, "").then(async (resp) => {
-          console.log("Resp", resp);
-          sent++;
-          // await psnotdvh.update({
-          //   psnotist: "CMP",
-          //   psnotdvd: new Date(),
-          //   psnotcmd: new Date(),
-          //   psnotfcn: 0,
-          //   psnotscn: 1
-          // }, {
-          //   where: {
-          //     psnothrf: pRef
-          //   }
-          // });
-
-          // // Write Success Body
-          await psnotdev.create({
-            psnotref: uuidv4(),
-            psnothrf: pRef,
-            psnottyp: type,
-            psnotttl: recv.externalTemplateName,
-            psnotmsg: recv.content,
-            psnotobj: "",
-            psnotchn: "WAP",
-            psnotist: "CMP",
-            psnotdvd: new Date(),
-            psnotcmd: new Date(),
-            psnotrcv: to,
-            psnotrcc: "",
-            psnotcif: "",
-            psnotlng: recv.language,
-            // psnotext: resp.id
-          })
-        }).catch(err => {
-          failed++;
-          console.log("Send Whatsapp Template Error: ", err.response && err.response.data ? err.response.data.requestError : err.response);
-          //return reject(err);
+      // Write Header Log
+      let pRef = "";
+      if (logHeader && logHeader != "") {
+        pRef = logHeader;
+      } else {
+        pRef = uuidv4();
+        await psnotdvh.create({
+          psnothrf: pRef,
+          psnotcde: template.psnotcde ? template.psnotcde : "",
+          psnotchn: "WAP",
+          psnotpic: sender
         });
       }
-    }
 
-    await psnotdvh.update(
-      {
-        psnotscn: sent, // - warning_user.length,
-        psnotfcn: failed, //warning_user.length,
-        psnotist: "CMP",
-        psnotext: "",
-        psnotdvd: new Date(),
-        psnotcmd: new Date(),
-      },
-      {
-        where: {
-          psnothrf: pRef,
-        },
+      // Calculate Receivers Count
+      let sent = 0;
+      let failed = 0;
+
+      for (var i = 0; i < receiver_object.length; i++) {
+        let recv = receiver_object[i];
+        // Check Receiver Preferred Language
+        let recipient = recv.receivers;
+        for (var z = 0; z < recipient.length; z++) {
+          let to = recipient[z];
+          let body = {
+            messages: [{
+              "from": channel.pschnunm,
+              "to": to,
+              "messageId": pRef,
+              "content": {
+                "templateName": recv.externalTemplateName,
+                "templateData": {
+                  "body": {
+                    "placeholders": recv.metadata
+                  }
+                },
+                "language": recv.language == "1" ? "en" : recv.language == "2" ? "ms" : "zh_CN"
+              }
+            }
+            ]
+          }
+
+          await postAPI(url, body, headers, sender, "").then(async (resp) => {
+            console.log("Resp", resp);
+            isSuccess = true;
+            sent++;
+
+            // Write Success Body
+            await psnotdev.create({
+              psnotref: uuidv4(),
+              psnothrf: pRef,
+              psnottyp: type,
+              psnotttl: recv.externalTemplateName,
+              psnotmsg: recv.content,
+              psnotobj: "",
+              psnotchn: "WAP",
+              psnotist: "CMP",
+              psnotdvd: new Date(),
+              psnotcmd: new Date(),
+              psnotrcv: to,
+              psnotrcc: "",
+              psnotcif: "",
+              psnotlng: recv.language,
+              // psnotext: resp.id
+            })
+          }).catch(err => {
+            failed++;
+            console.log("Send Whatsapp Template Error: ", err.response && err.response.data ? err.response.data.requestError : err.response);
+            //return reject(err);
+          });
+        }
       }
-    );
 
-    return resolve(true);
+      if (!logHeader || logHeader == "") {
+        await psnotdvh.update(
+          {
+            psnotscn: sent, // - warning_user.length,
+            psnotfcn: failed, //warning_user.length,
+            psnotist: "CMP",
+            psnotext: "",
+            psnotdvd: new Date(),
+            psnotcmd: new Date(),
+          },
+          {
+            where: {
+              psnothrf: pRef,
+            },
+          }
+        );
+      }
+      return resolve({ result: true, isSuccess: isSuccess });
+    } catch (error) {
+      //console.error("Error Executing Push Notification", error && error.response ? error.response.data ? error.response.data : error.response : error);
+      return resolve(false);
+    }
   });
 }
 
