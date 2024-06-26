@@ -41,6 +41,11 @@ module.exports = (sequelize, Sequelize) => {
             type: Sequelize.TEXT,
             // Approver Remarks
         },
+        pscshamt: {
+            type: Sequelize.DECIMAL(15, 2),
+            defaultValue: 0
+            // Cashout Amount
+        },
         crtuser: {
             type: Sequelize.STRING(255)
             // Creation User

@@ -22,6 +22,10 @@ module.exports = (sequelize, Sequelize) => {
             type: Sequelize.TEXT,
             // Log Error Description
         },
+        logheadr: {
+            type: Sequelize.TEXT
+            // Log Header
+        },
         logincom: {
             type: Sequelize.TEXT
             // Log Incoming Data
@@ -52,6 +56,16 @@ module.exports = (sequelize, Sequelize) => {
             type: Sequelize.DATE,
             defaultValue: new Date()
             // API Call Date
+        },
+        logamode: {
+            type: Sequelize.STRING(10),
+            defaultValue: "GET"
+            // Log API Mode (GET, POST, DELETE, PATCH)
+        },
+        logatype: {
+            type: Sequelize.STRING(50),
+            defaultValue: "OUTGOING"
+            // Log API Type (OUTGOING / INCOMING)
         }
     }, { freezeTableName: true },
         {
