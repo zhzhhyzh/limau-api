@@ -25,6 +25,7 @@ const igcifmas = db.igcifmas;
 const psrwdmbr = db.psrwdmbr;
 const psrwdpol = db.psrwdpol;
 const psrwdacn = db.psrwdacn;
+const psrwprcp = db.psrwprcp;
 
 const Op = db.Sequelize.Op;
 
@@ -505,6 +506,28 @@ router.get("/psrwprdp", authenticateRoute, async (req, res) => {
     })
     .then((rwprdp) => {
       if (rwprdp) return returnSuccess(200, { data: rwprdp }, res);
+      else return returnSuccess(200, { data: [] }, res);
+    })
+    .catch((err) => {
+      console.log(err);
+      return returnError(req, 400, "UNEXPECTEDERROR", res);
+    });
+});
+// @route   GET api/ddl/psrwprcp
+// @desc   Reward Promo Code
+// @access  Private
+router.get("/psrwprcp", authenticateRoute, async (req, res) => {
+  let option = {};
+
+  await psrwprcp
+    .findAll({
+      where: option,
+      raw: true,
+      attributes: ["psprccde", "psprcdsc"],
+      order: [["psprccde", "ASC"]],
+    })
+    .then((data) => {
+      if (data) return returnSuccess(200, { data }, res);
       else return returnSuccess(200, { data: [] }, res);
     })
     .catch((err) => {
