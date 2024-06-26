@@ -15,6 +15,7 @@ const returnSuccess = require("../common/success");
 const returnSuccessMessage = require("../common/successMessage");
 const common = require("../common/common");
 const connection = require("../common/db");
+const file_common = require("../common/file-common");
 
 // Input Validation
 const validatePsvehparInput = require("../validation/psvehpar-validation");
@@ -40,11 +41,11 @@ exports.list = async (req, res) => {
     };
   }
 
-  if(req.query.psbdytyp){
+  if (req.query.psbdytyp) {
     option.psbdytyp = req.query.psbdytyp
   }
 
-  if(req.query.psbdyclr){
+  if (req.query.psbdyclr) {
     option.psbdyclr = req.query.psbdyclr
   }
 
@@ -57,7 +58,7 @@ exports.list = async (req, res) => {
     ],
     where: option,
     raw: true,
-    attributes: [["id", "id"], "psbdytyp", "psbdyclr", "psclrcde","psdocfnm"],
+    attributes: [["id", "id"], "psbdytyp", "psbdyclr", "psclrcde", "psdocfnm"],
   });
 
   let newRows = [];
@@ -124,6 +125,7 @@ exports.findOne = async (req, res) => {
             obj.psbdyclrdsc = gentype.prgedesc ? gentype.prgedesc : "";
           }
 
+          obj.document_url = await file_common.generateS3URL(obj.psdocfnm);
           return returnSuccess(200, obj, res);
         } else return returnError(req, 500, "NORECORDFOUND", res);
       })
@@ -205,11 +207,11 @@ exports.create = async (req, res) => {
                   "psvehpar",
                   null,
                   null,
-                  created.psbdytyp+"-"+created.psbdyclr,
+                  created.psbdytyp + "-" + created.psbdyclr,
                   "A",
                   req.user.psusrunm,
                   "Vehicle Parameter",
-                  created.psbdytyp+"-"+created.psbdyclr,
+                  created.psbdytyp + "-" + created.psbdyclr,
 
                 );
                 return returnSuccessMessage(req, 200, "RECORDCREATED", res);
@@ -288,13 +290,19 @@ exports.update = async (req, res) => {
           .then(async () => {
             if (req.body.psdocfnm !== obj.psdocfnm) {
               if (!_.isEmpty(req.body.psdocfnm)) {
-                if (!fs.existsSync(generalConfig.documentTempPath + req.body.psdocfnm)){
+                if (!fs.existsSync(generalConfig.documentTempPath + req.body.psdocfnm)) {
                   await t.rollback()
                   return returnError(req, 400, { psdocfnm: "IMAGENOTFOUND" }, res);
                 }
               }
-              if (fs.existsSync(generalConfig.vehicleImagePath + obj.psdocfnm))
-                fs.unlinkSync(generalConfig.vehicleImagePath + obj.psdocfnm);
+
+              // Delete Previous File -- Old
+              // if (fs.existsSync(generalConfig.vehicleImagePath + obj.psdocfnm))
+              //   fs.unlinkSync(generalConfig.vehicleImagePath + obj.psdocfnm);
+              // Delete Previous File -- New
+              await file_common.deleteS3Object(obj.psdocfnm).catch(err => {
+                console.log("Delete File Error", err);
+              });
 
               await common
                 .writeImage(
@@ -306,7 +314,7 @@ exports.update = async (req, res) => {
                   8
                 )
                 .then(async () => {
-                  
+
                 })
                 .catch(async (err) => {
                   console.log(err);
@@ -315,17 +323,17 @@ exports.update = async (req, res) => {
                 });
             }
             await t.commit();
-                  common.writeMntLog(
-                    "psvehpar",
-                    obj,
-                    await psvehpar.findByPk(obj.id, { raw: true }),
-                    obj.psbdytyp+"-"+obj.psbdyclr,
-                    "C",
-                    req.user.psusrunm,
-                    "Vehicle Parameter",
-                    obj.psbdytyp+"-"+obj.psbdyclr,
-                  );
-                  return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
+            common.writeMntLog(
+              "psvehpar",
+              obj,
+              await psvehpar.findByPk(obj.id, { raw: true }),
+              obj.psbdytyp + "-" + obj.psbdyclr,
+              "C",
+              req.user.psusrunm,
+              "Vehicle Parameter",
+              obj.psbdytyp + "-" + obj.psbdyclr,
+            );
+            return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
           })
           .catch(async (err) => {
             console.log(err);
@@ -361,11 +369,11 @@ exports.delete = (req, res) => {
               "psvehpar",
               null,
               null,
-              obj.psbdytyp+"-"+obj.psbdyclr,
+              obj.psbdytyp + "-" + obj.psbdyclr,
               "D",
               req.user.psusrunm,
               "Vehicle Parameter",
-              obj.psbdytyp+"-"+obj.psbdyclr,
+              obj.psbdytyp + "-" + obj.psbdyclr,
             );
             return returnSuccessMessage(req, 200, "RECORDDELETED", res);
           })
