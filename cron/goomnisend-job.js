@@ -1260,6 +1260,7 @@ async function retrieveMetadataValue(table, keys) {
                     psusreml: keys.email,
                 },
                 raw: true,
+                attributes: ["psusrunm", "psusrnam", "psusrpwd"],
             });
             break;
         case "psmbrreg":
@@ -1268,6 +1269,7 @@ async function retrieveMetadataValue(table, keys) {
                     psmbreml: keys.email,
                 },
                 raw: true,
+                attributes: ["psmbrrgf", "psmbrnme", "psmbrctc", "psmbrraw", "psmbrphn", "psmbreml", "psmbrvrd"],
             });
             break;
         case "psmbrprf":
@@ -1276,6 +1278,7 @@ async function retrieveMetadataValue(table, keys) {
                     psmbreml: keys.email,
                 },
                 raw: true,
+                attributes: ["psmbrnme", "psmbrrfc", "psmbrscr"]
             });
             break;
         case "igcifmas":
@@ -1285,6 +1288,7 @@ async function retrieveMetadataValue(table, keys) {
                     igplstas: "Active"
                 },
                 raw: true,
+                attributes: ["igplpcid"]
             }).then(async (polmas) => {
                 if (polmas) {
                     tableData = await igcifmas.findOne({
@@ -1292,6 +1296,7 @@ async function retrieveMetadataValue(table, keys) {
                             igcfuuid: polmas.igplpcid,
                         },
                         raw: true,
+                        attributes: ["igcfuuid", "igcfname", "igcfidno", "igcfphno", "igcfemal"]
                     });
                 }
             });
@@ -1303,7 +1308,14 @@ async function retrieveMetadataValue(table, keys) {
                     igplstas: "Active"
                 },
                 raw: true,
+                attributes: ["igpluuid", "igplpono", "igplsdte", "igpledte", "igplstas", "igplresn", "igplnpdd", "igplpcid", "igplpoid", "igplmdid"]
             });
+
+            if (tableData && !_.isEmpty(tableData)) {
+                tableData.igplsdte = await common.formatDateTime(tableData.igplsdte, "", "DD-MM-YYYY");
+                tableData.igpledte = await common.formatDateTime(tableData.igpledte, "", "DD-MM-YYYY");
+                tableData.igplnpdd = await common.formatDateTime(tableData.igplnpdd, "", "DD-MM-YYYY");
+            }
             break;
         case "igpolver":
             tableData = await igpolver.findOne({
@@ -1312,7 +1324,13 @@ async function retrieveMetadataValue(table, keys) {
                     igpovric: false
                 },
                 raw: true,
+                attributes: ["igpovrid", "igpovrtt", "igpovrmt", "igpovrsd", "igpovred", "igpovrir"]
             });
+
+            if (tableData && !_.isEmpty(tableData)) {
+                tableData.igpovrsd = await common.formatDateTime(tableData.igpovrsd, "", "DD-MM-YYYY");
+                tableData.igpovred = await common.formatDateTime(tableData.igpovred, "", "DD-MM-YYYY");
+            }
             break;
         case "igquomas":
             let option = {};
@@ -1322,7 +1340,13 @@ async function retrieveMetadataValue(table, keys) {
             tableData = await igquomas.findOne({
                 where: option,
                 raw: true,
+                attributes: ["igquouid", "igquonum", "igquoprm", "igquopmd", "igquortp", "igquosts", "igquoqsd", "igquoqed"]
             });
+
+            if (tableData && !_.isEmpty(tableData)) {
+                tableData.igquoqsd = await common.formatDateTime(tableData.igquoqsd, "", "DD-MM-YYYY");
+                tableData.igquoqed = await common.formatDateTime(tableData.igquoqed, "", "DD-MM-YYYY");
+            }
             break;
         case "igvehmas":
             tableData = await igvehmas.findOne({
@@ -1330,6 +1354,7 @@ async function retrieveMetadataValue(table, keys) {
                     igpluuid: keys.policyId
                 },
                 raw: true,
+                attributes: ["igvhrgno", "igvhenno", "igvhchno", "igvhnvic", "igvhmake", "igvhmodl", "igvhmfyr"]
             });
             break;
         case "igtrnmas":
@@ -1339,7 +1364,11 @@ async function retrieveMetadataValue(table, keys) {
                 },
                 order: [['createdAt', 'DESC']],
                 raw: true,
+                attributes: ["igtrnuid", "igtrnamt", "igtrnsts", "igtrnpdt", "igtrngtw"]
             });
+            if (tableData && !_.isEmpty(tableData)) {
+                tableData.igtrnpdt = await common.formatDateTime(tableData.igtrnpdt, "24", "");
+            }
             break;
     }
     return tableData;
