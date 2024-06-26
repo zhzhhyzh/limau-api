@@ -186,7 +186,7 @@ exports.list_vehicles = async (req, res) => {
 
           if (veh_img) {
             vehicle.image = veh_img.psdocfnm;
-            vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false);
+            vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
             vehicle.color_codes = veh_img.psclrcde.split(",");
             vehicle.color = veh_img.psbdyclr;
           } else {
@@ -230,7 +230,7 @@ exports.list_vehicles = async (req, res) => {
 
             if (veh_img) {
               vehicle.image = veh_img.psdocfnm;
-              vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false);
+              vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
               vehicle.color_codes = veh_img.psclrcde.split(",");
               vehicle.color = veh_img.psbdyclr;
             } else {
@@ -1413,7 +1413,7 @@ exports.view_vehicle = async (req, res) => {
     }
     if (veh_img) {
       vehicle.image = veh_img.psdocfnm;
-      vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false);
+      vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });
       vehicle.color_codes = veh_img.psclrcde.split(",");
       vehicle.color = veh_img.psbdyclr;
     } else vehicle.image = "";
