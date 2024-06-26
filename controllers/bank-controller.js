@@ -76,7 +76,7 @@ exports.create_account = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
-    let partner_id = req.body.partner_id ? req.body.partner_id : "";
+    let version_id = req.body.version_id ? req.body.version_id : "";
     let bank_name = req.body.bank_name ? req.body.bank_name : "";
     let bank_code = req.body.bank_code ? req.body.bank_code : "";
     let holder_name = req.body.holder_name ? req.body.holder_name : "";
@@ -86,9 +86,9 @@ exports.create_account = async (req, res) => {
     let errors = {};
     let err_ind = false;
 
-    if (!partner_id || _.isEmpty(partner_id)) {
+    if (!version_id || _.isEmpty(version_id)) {
         err_ind = true;
-        errors.partner_id = "FIELDISREQUIRED"
+        errors.version_id = "FIELDISREQUIRED"
     }
     if (!bank_name || _.isEmpty(bank_name)) {
         err_ind = true;
@@ -114,15 +114,23 @@ exports.create_account = async (req, res) => {
     }
     if (err_ind) return returnError(req, 400, errors, res);
 
+    // Get Policy Holder
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, false, req.user.psmbruid);
+    if (!policy_information ||
+        !policy_information.policy ||
+        !policy_information.policy.holder ||
+        !policy_information.policy.holder.id) return returnError(req, 400, { version_id: "INVALIDDATAVALUE" }, res);
+
+
     let create_bank_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_add.url;
 
     let body_create = {
-        "businessPartner": partner_id,
+        "businessPartner": policy_information.policy.holder.id,
         "bankName": bank_name,
         "bankCode": bank_code,
         "holderName": holder_name,
         "accountNumber": account_number,
-        "is_default": is_default == "Y" ? true : false
+        "is_default": true
     }
 
     let created = await common.postAPI(create_bank_url, body_create, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -217,7 +225,7 @@ exports.delete_account = async (req, res) => {
         return "";
     });
 
-    if (!created || _.isEmpty(created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
+    if (!created || _.isEmpty('' + created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
     else return returnSuccessMessage(req, 200, "RECORDDELETED", res);
 }
 
