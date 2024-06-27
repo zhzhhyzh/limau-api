@@ -88,6 +88,8 @@ const driver = require("./routes/driver");
 const psmbrstp = require("./routes/psmbrstp");
 const psrwdcrp = require("./routes/psrwdcrp");
 const cashout = require('./routes/cashout');
+const bank = require('./routes/bank');
+const payment = require('./routes/payment');
 
 // MISC Routes
 const document = require('./routes/document');
@@ -215,6 +217,8 @@ app.use('/api/driver', driver);
 app.use('/api/psmbrstp', psmbrstp);
 app.use('/api/psrwdcrp', psrwdcrp);
 app.use('/api/cashout', cashout);
+app.use('/api/bank', bank);
+app.use('/api/payment', payment);
 
 // MISC Routes
 app.use('/api/document', document);

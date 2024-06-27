@@ -66,7 +66,7 @@ exports.apply_code = async (req, res) => {
             if (new Date(promo_code.psprcefd).getTime() > new Date().getTime()) return returnError(req, 400, { promo_code: "INVALIDPROMOCODE" }, res);
 
             // Get Policy ID
-            let get_quotation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+            let get_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
             get_quotation_url = get_quotation_url.replace("{{incompleteOrderID}}", order.psmbriid);
             let quotation = await common.getAPI(get_quotation_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
                 console.log("Get Activity ID Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -75,7 +75,7 @@ exports.apply_code = async (req, res) => {
             if (!quotation || _.isEmpty(quotation)) return returnError(req, 500, "INVALIDQUOT", res);
 
             // Get Price
-            let get_pricing_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_quotation_price.url;
+            let get_pricing_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_quotation_price.url;
             get_pricing_url = get_pricing_url.replace("{{incompleteOrderID}}", order.psmbriid);
             let pricing = await common.getAPI(get_pricing_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
                 console.log("Get Pricing Error", err && err.response ? err.response.data ? err.response.data : err.response : err);

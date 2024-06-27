@@ -135,8 +135,13 @@ module.exports = (sequelize, Sequelize) => {
     },
     psmbrvhl: {
       type: Sequelize.INTEGER,
-      defaultValue: 0,
-      // Maximum Vehicle Limit
+      defaultValue: 3,
+      // Maximum Policy Limit
+    },
+    psmbrqol: {
+      type: Sequelize.INTEGER,
+      defaultValue: 5,
+      // Maximum Quotation Limit
     },
     psmbrscr: {
       type: Sequelize.INTEGER,
