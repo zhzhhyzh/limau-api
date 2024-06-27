@@ -12,6 +12,7 @@ const fs = require("fs");
 const fsP = require("fs/promises");
 const db_query = require("../common/db").sequelize;
 const sequelize = require("sequelize");
+const rewards_common = require("rewards-common");
 
 // Input Validation
 const validatePrrpttmpInput = require("../validation/prrpttmp-validation");
@@ -34,6 +35,7 @@ const psrwdpfl = db.psrwdpfl;
 const psrwprcp = db.psrwprcp;
 const psmbrprc = db.psmbrprc;
 const pscmkrqt = db.pscmkrqt;
+const psrwdtre = db.psrwdtre;
 // Path Variable
 const RPTPath = config.reportPath;
 
@@ -1617,7 +1619,56 @@ exports.generateRewardReport = async (req, res) => {
             temp_end
           );
 
+          let transOption = {}
+          transOption.pstrxdat = {
+            [Op.and]: [{ [Op.gte]: temp_start }, { [Op.lte]: temp_end }],
+          };
+          transOption.psrwmuid = member.psrwmuid
+          transOption.psrwpoid = {[Op.or] : ['',null]}
+          transOption.pstrxsts = "C"
+          let transactions = await psrwdtrx.findAll({where:transOption,raw:true,order:[['pstrxdat','DESC']]})
+          
+          transOption.pstrxsts = {[Op.not]:'C'}
+
+          let expTransactions = await psrwdtrx.findAll({where:transOption,raw:true})
+          let trxRefs = []
+          for(var i = 0 ;i<expTransactions.length;i++){
+            trxRefs.push(expTransactions[i].pstrxref)
+          }
+          
+          let expTransOption = {}
+          expTransOption.pstrxref = trxRefs
+          
+          let expTransSum = await psrwdtre.sum('pstrxcbl',{where:expTransOption,raw:true})
+          
+        
+          transOption.psrwmuid = member.psrwmuid
+          transOption.psrwpoid = {[Op.or] : ['',null]}
+          transOption.pstrxsts = "C"
+          
+          let adjustment = 0
+       
+          for (var i = 0;i<transactions.length;i++){
+            let transaction = transactions[i]
+            let tranCode = await pstrnscd.findOne({where:{pstrnscd:transaction.pstrxtcd},raw:true})
+            if(tranCode.pstrntyp==="ADJ") adjustment+=transaction.pstrxamt
+          }
+
+          let earned = 0
+          for (var i = 0;i<transactions.length;i++){
+            let transaction = transactions[i]
+            let tranCode = await pstrnscd.findOne({where:{pstrnscd:transaction.pstrxtcd},raw:true})
+            if(tranCode.pstrndcr==="CR") earned+=transaction.pstrxamt
+            else if(tranCode.pstrndcr==="DR") earned-=transaction.pstrxamt
+          }
+
+
           rows.push({
+            earned,
+            adjustment,
+            expiredCredit: expTransSum,
+            pstrxurb : transactions[0].pstrxurb,
+            pstrxerb: transactions[0].pstrxerb,
             year: j,
             psrwmuid: member_id,
             psrwmphn: String(member.psrwmphn),
@@ -1666,7 +1717,7 @@ exports.generateRewardReport = async (req, res) => {
         raw: true,
       });
 
-      for (var k = 0; k < mbrprcs.length; j++) {
+      for (var k = 0; k < mbrprcs.length; k++) {
         let mbrprc = mbrprcs[k];
         obj.psrwmuid = member.psrwmuid;
         obj.psrwmbnm = member.psrwmbnm;
@@ -1966,6 +2017,7 @@ exports.generateRewardReport = async (req, res) => {
   } else if (rpt_type == "ADJ") {
     header = [
       { id: "pstrxdat", title: "Transaction Date" },
+      { id: "pstrxtcd", title: "Transaction Code" },
       { id: "psrwmuid", title: "Member ID" },
       { id: "psrwmbnm", title: "Member Name" },
       { id: "psrwduiddsc", title: "Main Driver Name" },
@@ -1979,18 +2031,20 @@ exports.generateRewardReport = async (req, res) => {
     ];
   } else if (rpt_type == "FC") {
     header = [
-      { id: "year", title: "year" },
-      { id: "month", title: "month" },
-      { id: "psrwmuid", title: "Membership ID" },
       { id: "total_fc", title: "Total Friend Credit" },
       { id: "fc_active", title: "Friend Credit Activate" },
       { id: "fc_inactive", title: "Friend Credit Pending Response" },
+      { id: "pstrxurb", title: "Unearned Running" },
+      { id: "pstrxerb", title: "Earned Running" },
+      { id: "expiredCredit", title: "Expired Credit" },
       { id: "referrer_earned", title: "Total Friend Credit Referrer Amount" },
-      { id: "referee_earned", title: "Total Friend Credit Referred Amount" },
+      { id: "referee_earned", title: "Total Friend Credit Referee Amount" },      { id: "fc_inactive", title: "Friend Credit Pending Response" },
+      { id: "adjustment", title: "Friend Credit Manual Adjustment" },
+      { id: "earned", title: "Total Friend Credit Earned" },
     ];
   } else if (rpt_type == "MBRPROMO") {
     header = [
-      { id: "psmbruid", title: "Membership ID" },
+      { id: "psrwmuid", title: "Membership ID" },
       { id: "psrwmbnm", title: "Member Name" },
       { id: "psprcrdt", title: "Redemption Date" },
       { id: "psprcram", title: "Discount Value" },
