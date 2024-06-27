@@ -12,7 +12,7 @@ const fs = require("fs");
 const fsP = require("fs/promises");
 const db_query = require("../common/db").sequelize;
 const sequelize = require("sequelize");
-const rewards_common = require("rewards-common");
+const rewards_common = require("../common/rewards-common");
 
 // Input Validation
 const validatePrrpttmpInput = require("../validation/prrpttmp-validation");
@@ -1598,7 +1598,7 @@ exports.generateRewardReport = async (req, res) => {
         end.setDate(end.getDate() - 1);
         end.setHours(23, 59, 59, 999);
 
-        for (var i = start.getMonth(); i < year_start.getMonth() + 1; i++) {
+        for (var k = start.getMonth(); k < end.getMonth() + 1; k++) {
           let temp_start = new Date(start);
           temp_start.setDate(1);
           temp_start.setMonth(i);
@@ -1632,8 +1632,8 @@ exports.generateRewardReport = async (req, res) => {
 
           let expTransactions = await psrwdtrx.findAll({where:transOption,raw:true})
           let trxRefs = []
-          for(var i = 0 ;i<expTransactions.length;i++){
-            trxRefs.push(expTransactions[i].pstrxref)
+          for(var w = 0 ;w<expTransactions.length;w++){
+            trxRefs.push(expTransactions[w].pstrxref)
           }
           
           let expTransOption = {}
@@ -1648,15 +1648,15 @@ exports.generateRewardReport = async (req, res) => {
           
           let adjustment = 0
        
-          for (var i = 0;i<transactions.length;i++){
-            let transaction = transactions[i]
+          for (var z = 0;z<transactions.length;z++){
+            let transaction = transactions[z]
             let tranCode = await pstrnscd.findOne({where:{pstrnscd:transaction.pstrxtcd},raw:true})
             if(tranCode.pstrntyp==="ADJ") adjustment+=transaction.pstrxamt
           }
 
           let earned = 0
-          for (var i = 0;i<transactions.length;i++){
-            let transaction = transactions[i]
+          for (var z = 0;z<transactions.length;z++){
+            let transaction = transactions[z]
             let tranCode = await pstrnscd.findOne({where:{pstrnscd:transaction.pstrxtcd},raw:true})
             if(tranCode.pstrndcr==="CR") earned+=transaction.pstrxamt
             else if(tranCode.pstrndcr==="DR") earned-=transaction.pstrxamt
@@ -1667,12 +1667,12 @@ exports.generateRewardReport = async (req, res) => {
             earned,
             adjustment,
             expiredCredit: expTransSum,
-            pstrxurb : transactions[0].pstrxurb,
-            pstrxerb: transactions[0].pstrxerb,
+            pstrxurb : transactions.length>0? transactions[0].pstrxurb : 0,
+            pstrxerb: transactions.length>0?transactions[0].pstrxerb:0,
             year: j,
             psrwmuid: member_id,
             psrwmphn: String(member.psrwmphn),
-            month: await getMonthDescription(i),
+            month: await getMonthDescription(k),
             total_fc,
             fc_active,
             fc_inactive,
