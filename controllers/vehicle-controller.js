@@ -29,6 +29,7 @@ const connection = require("../common/db");
 const rewards_common = require("../common/rewards-common");
 const claim_common = require("../common/claim-common");
 const vehicle_common = require("../common/vehicle-common");
+const file_common = require("../common/file-common");
 
 // Input Validation
 
@@ -185,6 +186,7 @@ exports.list_vehicles = async (req, res) => {
 
           if (veh_img) {
             vehicle.image = veh_img.psdocfnm;
+            vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
             vehicle.color_codes = veh_img.psclrcde.split(",");
             vehicle.color = veh_img.psbdyclr;
           } else {
@@ -228,6 +230,7 @@ exports.list_vehicles = async (req, res) => {
 
             if (veh_img) {
               vehicle.image = veh_img.psdocfnm;
+              vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
               vehicle.color_codes = veh_img.psclrcde.split(",");
               vehicle.color = veh_img.psbdyclr;
             } else {
@@ -252,7 +255,7 @@ exports.list_vehicles = async (req, res) => {
             ? vehicle.psvehnnm
             : vehicle_name, // Nick Name - New Field
           vehicle_description: veh_description,
-          vehicle_image: vehicle.image,
+          vehicle_image: vehicle.image_url,
           vehicle_color: vehicle.color_codes,
           color: vehicle.color,
           veh_style: vehicle.psvehbtp,
@@ -1410,12 +1413,12 @@ exports.view_vehicle = async (req, res) => {
     }
     if (veh_img) {
       vehicle.image = veh_img.psdocfnm;
+      vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });
       vehicle.color_codes = veh_img.psclrcde.split(",");
       vehicle.color = veh_img.psbdyclr;
     } else vehicle.image = "";
 
     // Get Vehicle Pricing Information
-
     //if (policy.recurrenceScheme == "Monthly") {
     let vehicle_pricing = await vehicle_common.get_quotation_pricing(headers_i2go, order_id);
     if (policy.recurrenceScheme == 'Yearly') vehicle_pricing = vehicle_pricing.yearly;
@@ -1434,8 +1437,36 @@ exports.view_vehicle = async (req, res) => {
         vehicle.next_payment = "";
       } else {
         vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.firstMonth);
-        vehicle.payment_balance = "0.00";
-        vehicle.next_payment = new Date();
+
+        // Get Upcoming Payment
+        let upcoming_payment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upcoming_payment.url;
+        upcoming_payment_url = upcoming_payment_url.replace("{{user}}", member.psmbrpid);
+
+        let upcoming_payment = await common.getAPI(upcoming_payment_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
+          console.log(
+            "Get Upcoming Payment Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
+          return "";
+        });
+        upcoming_payment = upcoming_payment.payments;
+        if (upcoming_payment && upcoming_payment.length > 0) {
+          upcoming_payment = upcoming_payment[0];
+          let remaining_term = parseInt(upcoming_payment.remaining_term);
+          let remaining_balance = parseFloat(upcoming_payment.amount) * parseInt(upcoming_payment.remaining_term);
+
+          vehicle.payment_balance = remaining_balance;
+          vehicle.next_payment = new Date();
+          vehicle.terms = _.padStart(12 - remaining_term, 2, '0') + "/12";
+        } else {
+          vehicle.payment_balance = "0.00";
+          vehicle.next_payment = new Date();
+          vehicle.terms = "01/12";
+        }
       }
     } else {
       vehicle.premium = "0.00";

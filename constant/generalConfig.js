@@ -9,7 +9,7 @@ const notificationAttachmentPath = "./documents/notification_attachment/"
 const memberProfilePicturePath = "./documents/profile_pictures/";
 const samplePath = "./documents/samples/"
 const vehicleIconPath = "./documents/vehicle_icons/";
-const vehicleImagePath = "./documents/vehicle_images/";
+const vehicleImagePath = "/documents/vehicle_images/";
 
 // URL
 const imageURL = "https://api-limau.33digitec.xyz/api/document/detail?type=7&document=";

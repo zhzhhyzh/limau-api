@@ -144,7 +144,7 @@ exports.request_cashout = async (req, res) => {
     balance = parseFloat(balance);
     if (_.isNaN(balance)) balance = 0;
 
-    if (!balance || balance >= 0) return returnError(req, 400, { withdraw_amount: "INSUFFICIENTBALANCE" }, res);
+    if (!balance || balance <= 0) return returnError(req, 400, { withdraw_amount: "INSUFFICIENTBALANCE" }, res);
     else {
         let reference = uuidv4();
 
@@ -176,6 +176,8 @@ exports.request_cashout = async (req, res) => {
 
 exports.list_request = async (req, res) => {
     if (!req.user) return returnError(req, 500, "UNAUTHORIZED", res);
+    let bp_id = req.query.bpId ? req.query.bpId : "";
+    if (!bp_id || _.isEmpty(bp_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
     let limit = 10;
     if (req.query.limit) limit = req.query.limit;
@@ -184,10 +186,31 @@ exports.list_request = async (req, res) => {
     if (!req.query.page) from = 0;
     else from = parseInt(req.query.page) * parseInt(limit);
 
+    let member = await psmbrprf.findOne({
+        where: {
+            psmbrpid: bp_id
+        }, raw: true, attributes: ['psmbruid']
+    });
+    if (!member) {
+        console.log("Limau Member Not Found");
+        return returnError(req, 500, "NORECORDFOUND", res);
+    }
+
+    let rewards_member = await psrwdmbr.findOne({
+        where: {
+            psrwluid: member.psmbruid
+        }, raw: true, attributes: ['psrwmuid']
+    });
+    if (!rewards_member) {
+        console.log("Reward Member Not Found");
+        return returnError(req, 500, "NORECORDFOUND", res);
+    }
+
     const { count, rows } = await psrwdcsh.findAndCountAll({
         limit: parseInt(limit),
         offset: from,
-        where: {
+        where: { 
+            psrwmuid: rewards_member.psrwmuid,
             pscshrqs: "PEN"
         },
         order: [['pscshrqd', 'DESC']],

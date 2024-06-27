@@ -2102,36 +2102,38 @@ exports.list_history_recipients = async (req, res) => {
     if (!req.query.id) return returnError(req, 500, "RECORDIDISREQUIRED", res);
     if (!req.query.language) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
-    await psnotdev.findOne({
+    let histories = await psnotdev.findAll({
         where: {
             psnothrf: req.query.id,
             psnotlng: req.query.language
         },
         raw: true,
-    }).then((notdev) => {
-        if (notdev) {
-            if (notdev.psnotrcv !== "") {
-                let recipitnesStr = notdev.psnotrcv;
-                let recipientsArr = recipitnesStr.split(",");
-                let returnResult = [];
-                for (var i = 0; i < recipientsArr.length; i++) {
-                    let obj = recipientsArr[i];
-                    returnResult.push({
-                        id: i,
-                        email: obj
-                    })
-                }
-                return returnSuccess(200, { total: recipientsArr.length, data: returnResult, extra: { file: '' } }, res);
-            } else {
-                return returnSuccess(200, { total: 0, data: [] }, res);
-            }
-        } else {
-            return returnSuccess(200, { total: 0, data: [] }, res);
-        }
-    }).catch((err) => {
-        console.log(err);
-        return returnError(req, 500, "UNEXPECTEDERROR", res);
     });
+
+    let finalResult = [];
+    let idCounter = 0;
+    if (histories && histories.length > 0) {
+        for (var i = 0; i < histories.length; i++) {
+            let historyObj = histories[i];
+            if (historyObj.psnotrcv !== "") {
+                let recipitnesStr = historyObj.psnotrcv;
+                let recipientsArr = recipitnesStr.split(",");
+                for (var z = 0; z < recipientsArr.length; z++) {
+                    let obj = recipientsArr[z];
+                    idCounter++;
+                    finalResult.push({
+                        id: idCounter,
+                        email: obj
+                    });
+                }
+                
+            }
+        }
+
+        return returnSuccess(200, { total: finalResult.length, data: finalResult, extra: { file: '' } }, res);
+    } else {
+        return returnSuccess(200, { total: 0, data: [] }, res);
+    }
 }
 
 exports.list_scheduled_recipients = async (req, res) => {

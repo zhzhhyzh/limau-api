@@ -191,7 +191,7 @@ function loginI2go(member) {
       "password": bp_user.psmbrpwd
     };
 
-    await common.postAPI(process.env.I2GO_BASE_URL + i2goConfig.i2go_login.url, i2go_body, i2go_headers, user.psusrunm, "C").then(async (resp) => {
+    await common.postAPI(process.env.I2GO_BASE_URL + i2goConfig.i2go_login.url, i2go_body, i2go_headers, member.psmbruid, "C").then(async (resp) => {
       // Update i2go member token
       await psmbrprf.update({
         psmbrptk: resp.data.token,
