@@ -106,4 +106,9 @@ router.get("/list_document", authenticateRoute, vehicle.get_document);
 // @access  Private
 router.get("/get_quotation_risk", authenticateRoute, vehicle.get_quotation_risk);
 
+// @route   POST api/vehicle/policy_cancellation
+// @desc    MTA Cancellation
+// @access  Private
+router.post("/policy_cancellation", authenticateRoute, vehicle.policy_cancellation);
+
 module.exports = router;
