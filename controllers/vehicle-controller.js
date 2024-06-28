@@ -4734,6 +4734,22 @@ exports.get_quotation_risk = async (req, res) => {
   return returnSuccess(200, { risk, reason, status: quotation.status, doc_required }, res);
 }
 
+exports.policy_cancellation = async (req, res) => {
+  let policy_id = req.body.policy_id ? req.body.policy_id : "";
+  if (!policy_id || _.isEmpty('' + policy_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+
+  let cancellation_date = req.body.cancellation_date ? req.body.cancellation_date : "";
+  let bank_id = req.body.bank_id ? req.body.bank_id : "";
+  let id_document = req.body.id_document ? req.body.id_document : "";
+  let statement_document = req.body.statement_document ? req.body.statement_document : "";
+  let signature_document = req.body.signature_document ? req.body.signature_document : "";
+
+  let errors = {};
+  let err_ind = false;
+  
+  return returnSuccessMessage(req, 500, "METHODUNAVAILABLE", res);
+}
+
 async function vehicle_mapping(veh_attr) {
   return new Promise((resolve, reject) => {
     try {
