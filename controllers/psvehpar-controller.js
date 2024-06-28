@@ -363,9 +363,12 @@ exports.delete = (req, res) => {
           .destroy({
             where: { id: obj.id },
           })
-          .then(() => {
-            if (fs.existsSync(generalConfig.vehicleImagePath + obj.psdocfnm))
-              fs.unlinkSync(generalConfig.vehicleImagePath + obj.psdocfnm);
+          .then(async () => {
+            // if (fs.existsSync(generalConfig.vehicleImagePath + obj.psdocfnm))
+            //   fs.unlinkSync(generalConfig.vehicleImagePath + obj.psdocfnm);
+            await file_common.deleteS3Object(obj.psdocfnm).catch((err)=> {
+              console.log("Remove Attachemnt Error: ", err);
+            });
             common.writeMntLog(
               "psvehpar",
               null,
