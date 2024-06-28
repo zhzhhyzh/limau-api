@@ -106,9 +106,4 @@ router.get("/list_document", authenticateRoute, vehicle.get_document);
 // @access  Private
 router.get("/get_quotation_risk", authenticateRoute, vehicle.get_quotation_risk);
 
-// @route   GET api/vehicle/check_quotation_limit
-// @desc    Get Member's Quotation Limit
-// @access  Private
-router.get("/check_quotation_limit", authenticateRoute, vehicle.check_quotation_limit);
-
 module.exports = router;
