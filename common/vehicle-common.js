@@ -426,6 +426,27 @@ function get_vehicle_quotation_count(i2go_token, member_id) {
   })
 }
 
+function get_vehicle_information(i2go_token, vehicle_id, member_id) {
+  return new Promise(async (resolve, reject) => {
+    let get_vehicle_url =
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_detail.url;
+    get_vehicle_url = get_vehicle_url.replace("{{vehicle}}", vehicle_id);
+
+    let vehicle = await common.getAPI(get_vehicle_url, {}, i2go_token, member_id, "C", true).catch(err => {
+      console.log(
+        "Get Vehicle Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
+      return "";
+    });
+    if (!vehicle) return resolve(false);
+    else return resolve(vehicle)
+  })
+}
 // Internal Function
 async function retrieve_vehicle_info(nvic, headers_i2go, member_id) {
   return new Promise(async (resolve, reject) => {
@@ -561,5 +582,6 @@ module.exports = {
   create_vehicle_object,
   get_quotation_pricing,
   get_partner_records,
-  get_vehicle_quotation_count
+  get_vehicle_quotation_count,
+  get_vehicle_information
 };
