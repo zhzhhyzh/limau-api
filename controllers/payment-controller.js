@@ -93,6 +93,7 @@ exports.upcoming_payment = async (req, res) => {
   });
 
   let newRows = [];
+  upcoming_payment = upcoming_payment.payments;
   if (upcoming_payment.payments.length > 0) {
     for (var i = 0; i < upcoming_payment.length; i++) {
       let obj = upcoming_payment[i];
