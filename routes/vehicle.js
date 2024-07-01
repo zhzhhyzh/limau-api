@@ -111,4 +111,9 @@ router.get("/get_quotation_risk", authenticateRoute, vehicle.get_quotation_risk)
 // @access  Private
 router.post("/policy_cancellation", authenticateRoute, vehicle.policy_cancellation);
 
+// @route   GET api/vehicle/policy_detail
+// @desc    Get Policy Detail
+// @access  Private
+router.get("/policy_detail", authenticateRoute, vehicle.policy_detail);
+
 module.exports = router;
