@@ -287,6 +287,258 @@ exports.list_vehicles = async (req, res) => {
   }
 };
 
+exports.list_vehicles_new = async (req, res) => {
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
+
+  let get_orders_url =
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_vehicles.url;
+  get_orders_url = get_orders_url.replace("{{user}}", req.user.psmbrpid);
+
+  let orders = await common
+    .getAPI(get_orders_url, {}, headers_i2go, req.user.psmbruid, "C", false)
+    .catch((err) => {
+      console.log(
+        "Get Vehicle Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
+      return "";
+    });
+
+  if (!orders || _.isEmpty(orders))
+    return returnSuccess(200, { total: 0, data: [] }, res);
+  else {
+    // Get Quotation
+    let newRows = await vehicle_common.group_vehicle(orders);
+    console.log(newRows);
+    // for (var i = 0; i < orders.length; i++) {
+    //   let order = orders[i];
+    //   // Skip GAP
+    //   if (order.item && order.item.isRemoved) continue;
+
+    //   // First Group Everything
+
+
+    //   let vehicle_name = await getVehicle_field(
+    //     order.item.attributes,
+    //     "app_vehicle"
+    //   );
+    //   let veh_make = await getVehicle_field(order.item.attributes, "make");
+    //   let veh_model = await getVehicle_field(order.item.attributes, "model");
+    //   let veh_year = await getVehicle_field(
+    //     order.item.attributes,
+    //     "year_of_manufacture"
+    //   );
+    //   let veh_description = veh_make + " " + veh_model + " " + veh_year;
+    //   let veh_no = await getVehicle_field(
+    //     order.item.attributes,
+    //     "vehicle_registration_number"
+    //   );
+
+    //   // let id = order.href.split("incomplete-orders/")[1];
+    //   // id = id.replace("/", "");
+    //   let quotation_obj = "";
+    //   let vehicle_obj = "";
+    //   let order_id = "";
+    //   let vehicle_id = "";
+    //   let version_id = "";
+    //   if (order.href.indexOf("incomplete-orders/") > 0) {
+    //     order_id = order.href.split("incomplete-orders/")[1];
+    //     order_id = order_id.replace("/", "");
+    //     vehicle_obj = order.item;
+    //     // vehicle_id = order.item.self.id;
+    //   } else if (order.href.indexOf("policy-service/versions/") > 0) {
+    //     version_id = order.href.split("policy-service/versions/")[1];
+    //     version_id = version_id.replace("/", "");
+
+    //     // // Get Policy Version
+    //     // let policy_url =
+    //     //   process.env.I2GO_BASE_URL +
+    //     //   "" +
+    //     //   i2goConfig.i2go_policy_version_detail.url;
+    //     // policy_url = policy_url.replace("{{versionID}}", version_id);
+    //     // let policy = await common
+    //     //   .getAPI(
+    //     //     policy_url,
+    //     //     {},
+    //     //     headers_i2go,
+    //     //     req.user.psmbruid,
+    //     //     "C",
+    //     //     true
+    //     //   )
+    //     //   .catch((err) => {
+    //     //     console.log(
+    //     //       "Get Policy Error",
+    //     //       err && err.response
+    //     //         ? err.response.data
+    //     //           ? err.response.data
+    //     //           : err.response
+    //     //         : err
+    //     //     );
+    //     //     return "";
+    //     //   });
+
+    //     // if (!policy || _.isEmpty(policy)) continue;
+    //     // else {
+    //     //   quotation_obj = policy.order;
+    //     //   order_id = policy.order.self.id;
+    //     //   vehicle_id = policy.vehicle.self.id;
+    //     // }
+    //   }
+
+    //   // Get Local Vehicle
+    //   let vehicle = await psmbrveh.findOne({
+    //     where: {
+    //       // psmbruid: req.user.psmbruid,
+    //       psvehnme: vehicle_name,
+    //     },
+    //     raw: true,
+    //     attributes: [
+    //       "psvehfav",
+    //       "psvehact",
+    //       "psvehbtp",
+    //       "psvehclr",
+    //       "psvehnnm",
+    //     ],
+    //   });
+
+    //   if (vehicle) {
+    //     // Get Vehicle Image
+    //     let veh_img = await psvehpar.findOne({
+    //       where: {
+    //         psbdytyp: vehicle.psvehbtp,
+    //         psbdyclr: vehicle.psvehclr,
+    //       },
+    //       raw: true,
+    //     });
+
+    //     if (!veh_img) {
+    //       veh_img = await psvehpar.findOne({
+    //         where: {
+    //           psbdytyp: vehicle.psvehbtp,
+    //           psbdyclr: "BLK",
+    //         },
+    //         raw: true,
+    //       });
+    //     }
+
+    //     if (veh_img) {
+    //       vehicle.image = veh_img.psdocfnm;
+    //       vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
+    //       vehicle.color_codes = veh_img.psclrcde.split(",");
+    //       vehicle.color = veh_img.psbdyclr;
+    //     } else {
+    //       vehicle.image = "";
+    //       vehicle.color = "BLK";
+    //       vehicle.color_codes = ["#000000", "#4D4D4D"];
+    //     }
+    //   } else {
+    //     if (!version_id) continue;
+
+    //     let policy = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, true, req.user.psmbruid).catch(err => {
+    //       return "";
+    //     });
+
+    //     if (!policy || _.isEmpty(policy)) continue;
+    //     else {
+    //       quotation_obj = policy.order;
+    //       order_id = policy.order.self.id;
+    //       vehicle_id = policy.vehicle.self.id;
+    //       vehicle_obj = policy.vehicle;
+    //     }
+
+    //     // Check Existing UUID
+    //     let vehicle_app_name = "";
+    //     let existing_vehicle = await psmbrveh.findOne({
+    //       where: {
+    //         psmbrvid: vehicle_id
+    //       }, raw: true
+    //     });
+    //     if (existing_vehicle) vehicle_app_name = existing_vehicle.psvehnme;
+
+    //     // Patch Back the Vehicle Information
+    //     vehicle = await vehicle_common.create_vehicle_object(vehicle_obj, quotation_obj.holder.id, req.user.psmbruid, order_id, headers_i2go, vehicle_app_name);
+    //     if (!vehicle) {
+    //       let veh_img = await psvehpar.findOne({
+    //         where: {
+    //           psbdytyp: "OTH",
+    //           psbdyclr: "BLK",
+    //         }, raw: true,
+    //       });
+
+    //       if (veh_img) {
+    //         vehicle.image = veh_img.psdocfnm;
+    //         vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
+    //         vehicle.color_codes = veh_img.psclrcde.split(",");
+    //         vehicle.color = veh_img.psbdyclr;
+    //       } else {
+    //         vehicle.image = "";
+    //         vehicle.color = "BLK";
+    //         vehicle.color_codes = ["#000000", "#4D4D4D"];
+    //       }
+    //     }
+    //   }
+
+    //   newRows.push({
+    //     order_type: order.type,
+    //     order_id: order_id,
+    //     vehicle_id: vehicle_id,
+    //     version_id: version_id,
+    //     veh_no: veh_no,
+    //     psvehcpl: veh_no,
+    //     status: order.type == "Quotation" ? !_.isNaN(parseFloat(order.amount)) ? "R" : "P" : "C", // R - Quoted, P - Processing, C - Completed
+    //     amount: await format_decimalToFixed(order.amount), // Quotation Amount
+    //     nextRenewal: order.nextRenewalDate, // Policy Next Renewal Date
+    //     vehicle_nickname: vehicle.psvehnnm
+    //       ? vehicle.psvehnnm
+    //       : vehicle_name, // Nick Name - New Field
+    //     vehicle_description: veh_description,
+    //     vehicle_image: vehicle.image_url,
+    //     vehicle_color: vehicle.color_codes,
+    //     color: vehicle.color,
+    //     veh_style: vehicle.psvehbtp,
+    //     isFavourite: member.psmbrfav == version_id ? "Y" : "N",
+    //     isActive: vehicle.psvehact,
+    //     position: await assign_position(order.type) // For Sorting Purpose only
+    //   });
+
+    // }
+
+    // // Sorting
+    // newRows = newRows.sort((a, b) => {
+    //   // Sort by Type (Ascending since P is before Q)
+    //   if (a.position > b.position) return 1;
+    //   if (a.position < b.position) return -1;
+
+    //   // Sort by isActive (Descending since N is before Y)
+    //   if (a.isActive > b.isActive) return -1;
+    //   if (a.isActive < b.isActive) return 1;
+
+    //   // Sort by isFavourite (Descending since N is before Y)
+    //   if (a.isFavourite > b.isFavourite) return -1;
+    //   if (a.isFavourite < b.isFavourite) return 1;
+
+    //   return 0;
+    // });
+
+    return returnSuccess(200, { data: newRows }, res);
+  }
+};
+
 exports.update_vehicle = async (req, res) => {
   let member = await psmbrprf.findOne({
     where: {

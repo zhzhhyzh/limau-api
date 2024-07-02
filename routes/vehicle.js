@@ -11,6 +11,11 @@ const vehicle = require("../controllers/vehicle-controller");
 // @access  Private
 router.get("/list_vehicles", authenticateRoute, vehicle.list_vehicles);
 
+// @route   GET api/vehicle/list_vehicles_new
+// @desc    List Vehicles
+// @access  Private
+router.get("/list_vehicles_new", authenticateRoute, vehicle.list_vehicles_new);
+
 // @route   GET api/vehicle/view_vehicle
 // @desc    View Vehicle
 // @access  Private
