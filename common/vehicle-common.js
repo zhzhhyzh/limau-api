@@ -447,6 +447,55 @@ function get_vehicle_information(i2go_token, vehicle_id, member_id) {
     else return resolve(vehicle)
   })
 }
+
+function group_vehicle(orders) {
+  return new Promise(async (resolve, reject) => {
+    let grouped_item = [];
+    for (var i = 0; i < orders.length; i++) {
+      let obj = orders[i];
+
+      if (obj && obj.item && obj.item.attributes.length > 0) {
+        let app_vehicle = await getVehicle_field(obj.item.attributes, "app_vehicle");
+        if (app_vehicle && !_.isEmpty(app_vehicle)) {
+          let id = obj.href.split("/");
+          id = id[id.length - 1];
+
+          grouped_item.push({
+            type: obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type,
+            sub_type: obj.type == 'CoverNote' ? obj.item && obj.item.number.indexOf("GAP") != -1 ? "GAP" : "Policy" : "",
+            number: obj.number,
+            vehicle_id: app_vehicle,
+            order_id: obj.type == 'Quotation' ? id : "",
+            version_id: obj.type == 'Policy' || obj.type == 'CoverNote' ? id : "",
+            vehicle: obj.item
+          })
+        }
+      }
+    }
+
+    // Group them Properly
+    const groupedByVehicleId = grouped_item.reduce((itm, item) => {
+      if (!itm[item.vehicle_id]) {
+        itm[item.vehicle_id] = {
+          type: item.type,
+          sub_type: item.sub_type,
+          order_id: item.order_id,
+          version_id: item.version_id,
+          vehicle_id: item.vehicle_id,
+          number: item.number,
+          vehicle: item.vehicle,
+          grouped_vehicle: []
+        };
+      }
+
+      itm[item.vehicle_id].grouped_vehicle.push(item.order_id ? item.order_id : item.version_id);
+      return itm;
+    }, {});
+    const result = Object.values(groupedByVehicleId);
+
+    return resolve(result)
+  })
+}
 // Internal Function
 async function retrieve_vehicle_info(nvic, headers_i2go, member_id) {
   return new Promise(async (resolve, reject) => {
@@ -583,5 +632,6 @@ module.exports = {
   get_quotation_pricing,
   get_partner_records,
   get_vehicle_quotation_count,
-  get_vehicle_information
+  get_vehicle_information,
+  group_vehicle
 };
