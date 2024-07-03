@@ -1783,7 +1783,6 @@ exports.view_vehicle_new = async (req, res) => {
   if (!id || _.isEmpty(id) || id.length < 1) {
     return returnError(req, 500, "RECORDIDISREQUIRED", res);
   }
-  if (!type || _.isEmpty(type)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
   let member = await psmbrprf.findOne({
     where: {
@@ -1843,13 +1842,13 @@ exports.view_vehicle_new = async (req, res) => {
 
     let policy = policy_information.policy;
     let quotation = policy_information.order;
-    let vehicle = policy_information.vehicle;
+    let vehicle_obj = policy_information.vehicle;
 
     if (!policy) return returnError(req, 500, "NORECORDFOUND", res);
     if (!order_id) order_id = quotation.self.id;
 
-    if (vehicle) {
-      let vehicle = await vehicle_mapping(vehicle.attributes);
+    if (vehicle_obj) {
+      let vehicle = await vehicle_mapping(vehicle_obj.attributes);
       if (member.psmbrfav == version_id) vehicle.favourite = "Y";
       else vehicle.favourite = 'N';
 
@@ -1858,33 +1857,33 @@ exports.view_vehicle_new = async (req, res) => {
       vehicle.model_description =
         vehicle.veh_make_dsc + " " + vehicle.veh_model_dsc;
       vehicle.vehicle_name = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "app_vehicle"
       );
       if (quotation && !_.isEmpty(quotation)) {
         vehicle.auto_debit = await getVehicle_field(quotation.attributes, "auto_debit");
       } else vehicle.auto_debit = "N"
       vehicle.sum_insured = await format_decimalToFixed(
-        await getVehicle_field(vehicle.attributes, "sum_insured_adjusted")
+        await getVehicle_field(vehicle_obj.attributes, "sum_insured_adjusted")
       );
       vehicle.purpose_description = await getVehicle_display(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "reason"
       );
       vehicle.usage_description = await getVehicle_display(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "type_of_use"
       );
       vehicle.veh_seat = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "seat_capacity"
       )
       vehicle.veh_postcode = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "vehicle_used_location_postcode"
       )
       vehicle.veh_ncd = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "curr_ncd_level"
       )
       // Get Vehicle NCD Percentage
@@ -1951,18 +1950,18 @@ exports.view_vehicle_new = async (req, res) => {
       });
 
       let bp_arr = [];
-      for (var i = 0; i < bps.length; i++) {
+      for (var j = 0; j < bps.length; j++) {
         let nickname = await psmbrdnm.findOne({
           where: {
             psmbruid: req.user.psmbruid,
-            psmdruid: bps[i].linkedBusinessPartner.self.id
+            psmdruid: bps[j].linkedBusinessPartner.self.id
           }, raw: true
         })
 
         bp_arr.push({
-          bp_id: bps[i].linkedBusinessPartner.self.id,
-          bp_name: bps[i].linkedBusinessPartner.fullName,
-          relationship: bps[i].relationshipType.id,
+          bp_id: bps[j].linkedBusinessPartner.self.id,
+          bp_name: bps[j].linkedBusinessPartner.fullName,
+          relationship: bps[j].relationshipType.id,
           nick_name: nickname ? nickname.psmbrnnm : ""
         })
       }
@@ -1990,10 +1989,10 @@ exports.view_vehicle_new = async (req, res) => {
         return [];
       });
       let type_arr = [];
-      for (var i = 0; i < relationships.length; i++) {
+      for (var j = 0; j < relationships.length; j++) {
         type_arr.push({
-          id: relationships[i].self.id,
-          type: relationships[i].code,
+          id: relationships[j].self.id,
+          type: relationships[j].code,
         });
       }
 
@@ -2156,49 +2155,49 @@ exports.view_vehicle_new = async (req, res) => {
 
       // Format Benefits
       let gap = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "guaranteed_asset_protection"
       );
       let gap_coverage = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "gap_coverage"
       );
       let gap_sum_insured = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "original_vehicle_selling_price"
       );
-      let windscreen = await getVehicle_field(vehicle.attributes, "windscreen");
+      let windscreen = await getVehicle_field(vehicle_obj.attributes, "windscreen");
       let windscreen_sum_insured = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "windscreen_sum_insured"
       );
-      let llp = await getVehicle_field(vehicle.attributes, "llp");
+      let llp = await getVehicle_field(vehicle_obj.attributes, "llp");
       let special_perils = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "special_perils"
       );
       let ice = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "ice_bundled_benefits"
       );
       let motorist_personal_accident = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "motorist_personal_accident"
       );
       let rsa_unlimited = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "roadside_assistance_unlimited"
       );
       let srnc_commotion = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "strikes_riots_and_civil_commotion"
       );
       let sm_roadTax = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "road_tax_six_months"
       );
       let oy_roadTax = await getVehicle_field(
-        vehicle.attributes,
+        vehicle_obj.attributes,
         "road_tax_one_year"
       );
 
@@ -2269,6 +2268,8 @@ exports.view_vehicle_new = async (req, res) => {
       policies.push(vehicle);
     } else continue;
   }
+
+  return returnSuccess(200, { data: policies }, res);
 };
 
 exports.get_pricing = async (req, res) => {
