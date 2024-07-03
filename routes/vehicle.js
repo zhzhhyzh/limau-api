@@ -21,6 +21,11 @@ router.get("/list_vehicles_new", authenticateRoute, vehicle.list_vehicles_new);
 // @access  Private
 router.get("/view_vehicle", authenticateRoute, vehicle.view_vehicle);
 
+// @route   GET api/vehicle/view_vehicle_new
+// @desc    View Vehicle
+// @access  Private
+router.get("/view_vehicle_new", authenticateRoute, vehicle.view_vehicle_new);
+
 // @route   POST api/vehicle/update_vehicle
 // @desc    Update Vehicle
 // @access  Private

@@ -502,8 +502,7 @@ function group_vehicle(orders) {
         };
       }
 
-      if (item.type == 'Quotation') itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.order_id, version_id: "" })
-      else itm[item.vehicle_id].grouped_vehicle.push({ order_id: "", version_id: item.version_id });
+      itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.order_id, version_id: item.version_id });
 
       return itm;
     }, {});
