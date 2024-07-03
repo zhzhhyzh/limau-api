@@ -467,11 +467,22 @@ function group_vehicle(orders) {
             vehicle_id: app_vehicle,
             order_id: obj.type == 'Quotation' ? id : "",
             version_id: obj.type == 'Policy' || obj.type == 'CoverNote' ? id : "",
-            vehicle: obj.item
+            vehicle: obj.item,
+            position: await assign_position(obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type),
+            amount: obj.amount ? obj.amount : "0.00",
+            nextRenewalDate: obj.nextRenewalDate ? obj.nextRenewalDate : ""
           })
         }
       }
     }
+
+    // Sort by Type
+    grouped_item = grouped_item.sort((a, b) => {
+      if (a.position > b.position) return 1;
+      if (a.position < b.position) return -1;
+
+      return 0;
+    });
 
     // Group them Properly
     const groupedByVehicleId = grouped_item.reduce((itm, item) => {
@@ -484,11 +495,16 @@ function group_vehicle(orders) {
           vehicle_id: item.vehicle_id,
           number: item.number,
           vehicle: item.vehicle,
-          grouped_vehicle: []
+          grouped_vehicle: [],
+          position: item.position,
+          amount: item.amount,
+          nextRenewalDate: item.nextRenewalDate
         };
       }
 
-      itm[item.vehicle_id].grouped_vehicle.push(item.order_id ? item.order_id : item.version_id);
+      if (item.type == 'Quotation') itm[item.vehicle_id].grouped_vehicle.push({ type: "O", id: item.order_id })
+      else itm[item.vehicle_id].grouped_vehicle.push({ type: "P", id: item.version_id });
+
       return itm;
     }, {});
     const result = Object.values(groupedByVehicleId);
@@ -620,6 +636,29 @@ function format_vehicle_payload(attributes) {
     return resolve({ veh_no, veh_make, veh_model, veh_variant, veh_year });
   })
 }
+
+function assign_position(type) {
+  return new Promise((resolve, reject) => {
+    let position = 0;
+    switch (type) {
+      case "Policy":
+        position = 1;
+        break;
+      case "CoverNote":
+        position = 2;
+        break;
+      case "Quotation":
+        position = 3;
+        break;
+      case "GAP":
+        position = 4;
+        break;
+      default: break;
+    }
+    return resolve(position);
+  })
+}
+
 module.exports = {
   getVehicle_field,
   deactivate_tag,
