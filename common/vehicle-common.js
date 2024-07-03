@@ -498,12 +498,12 @@ function group_vehicle(orders) {
           grouped_vehicle: [],
           position: item.position,
           amount: item.amount,
-          nextRenewalDate: item.nextRenewalDate
+          nextRenewalDate: item.nextRenewalDate,
         };
       }
 
-      if (item.type == 'Quotation') itm[item.vehicle_id].grouped_vehicle.push({ type: "O", id: item.order_id })
-      else itm[item.vehicle_id].grouped_vehicle.push({ type: "P", id: item.version_id });
+      if (item.type == 'Quotation') itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.order_id, version_id: "" })
+      else itm[item.vehicle_id].grouped_vehicle.push({ order_id: "", version_id: item.version_id });
 
       return itm;
     }, {});
