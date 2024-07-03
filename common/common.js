@@ -542,22 +542,31 @@ async function redisSet(key, value) {
   });
 }
 
-async function formatDate(value, separator) {
+async function formatDate(value, separator, type) {
   return new Promise((resolve, reject) => {
     try {
       let date = new Date(value);
-      if (date && !isNaN(date.getTime()))
-        return resolve(
-          _.padStart(
-            _.padStart(date.getDate(), 2, "0") +
-            separator +
+      if (date && !isNaN(date.getTime())) {
+        if (type && type == 'YMD') {
+          return resolve(
+            date.getFullYear() + separator +
             _.padStart(date.getMonth() + 1, 2, "0") +
-            separator +
-            date.getFullYear(),
-            2,
-            "0"
-          )
-        );
+            separator + _.padStart(date.getDate(), 2, "0")
+          );
+        } else {
+          return resolve(
+            _.padStart(
+              _.padStart(date.getDate(), 2, "0") +
+              separator +
+              _.padStart(date.getMonth() + 1, 2, "0") +
+              separator +
+              date.getFullYear(),
+              2,
+              "0"
+            )
+          );
+        }
+      }
       else return resolve("");
     } catch (err) {
       return resolve(value);
