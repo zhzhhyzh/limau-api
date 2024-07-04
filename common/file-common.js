@@ -116,6 +116,8 @@ function uploadS3Object(docmas_object, destination) {
       }
       if (data) {
         console.log('Upload Success', data.Location);
+        // Remove Temporary File
+        fs.unlinkSync(filePath);
         return resolve(true);
       }
     });

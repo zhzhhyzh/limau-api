@@ -1545,15 +1545,24 @@ async function retrieveFile(filename) {
       });
       if (file) {
         // Format Path
-        let DIR = "";
-        if (file.psdoctyp == "1") DIR = constant.documentTempPath;
-        else if (file.psdoctyp == "2")
-          DIR = constant.notificationAttachmentPath;
-        else if (file.psdoctyp == "3") DIR = constant.notificationImagePath;
-        else if (file.psdoctyp == "4") DIR = constant.emailAttachmentPath;
+        // let DIR = "";
+        // if (file.psdoctyp == "1") DIR = constant.documentTempPath;
+        // else if (file.psdoctyp == "2")
+        //   DIR = constant.notificationAttachmentPath;
+        // else if (file.psdoctyp == "3") DIR = constant.notificationImagePath;
+        // else if (file.psdoctyp == "4") DIR = constant.emailAttachmentPath;
 
-        if (!fs.existsSync(DIR + filename)) return reject("DOCUMENTNOTFOUND");
-        else return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: DIR + filename });
+        // if (!fs.existsSync(DIR + filename)) return reject("DOCUMENTNOTFOUND");
+        // else return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: DIR + filename });
+
+        let url = await file_common.generateS3URL(filename, false).catch(err => {
+          console.log("Retrieve File Error: ", err);
+        });
+        if(url && url != ""){
+          return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: url });
+        }else{
+          return reject("DOCUMENTNOTFOUND");
+        }
       } else return reject("DOCUMENTNOTFOUND");
     } catch (err) {
       return reject(err);
@@ -2467,12 +2476,12 @@ async function writeImage(from, to, filename /*, org_filename*/, user, type) {
         }, raw: true
       });
       if (!docmas) return reject("DOCUMENTNOTFOUND");
-
+      
       // Find File
       let exists = fs.existsSync(from + "/" + filename);
       if (exists) {
         // Move File
-        await file_common.uploadS3Object(docmasm, to);
+        await file_common.uploadS3Object(docmas, to);
         // fs.renameSync(from + "/" + filename, to + "/" + filename);
 
 
