@@ -1803,17 +1803,16 @@ exports.view_vehicle_new = async (req, res) => {
 
     let quotation_start = "";
     let quotation_end = "";
-    let quotation_vehicle = "";
     let version_id = obj.version_id;
     let order_id = obj.order_id;
-    if ((!version_id || _.isEmpty('' + version_id)) && (order_id || _.isEmpty('' + order_id))) continue;
+    if ((!version_id || _.isEmpty('' + version_id)) && (!order_id || _.isEmpty('' + order_id))) continue;
 
     if (!version_id || _.isEmpty('' + version_id)) {
       // Get Policy Version by Quotation
       let quotation_url =
         process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
       quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
-      quotation = await common
+      let quotation = await common
         .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C", true)
         .catch((err) => {
           console.log(
@@ -1826,8 +1825,7 @@ exports.view_vehicle_new = async (req, res) => {
           );
           return "";
         });
-      if (!quotation || _.isEmpty(quotation))
-        return returnError(req, 500, "NORECORDFOUND", res);
+      if (!quotation || _.isEmpty(quotation)) continue;
       else {
         version_id = quotation.policyVersion.id;
       }
@@ -1844,7 +1842,7 @@ exports.view_vehicle_new = async (req, res) => {
     let quotation = policy_information.order;
     let vehicle_obj = policy_information.vehicle;
 
-    if (!policy) return returnError(req, 500, "NORECORDFOUND", res);
+    if (!policy) continue;
     if (!order_id) order_id = quotation.self.id;
 
     if (vehicle_obj) {
@@ -1852,7 +1850,7 @@ exports.view_vehicle_new = async (req, res) => {
       if (member.psmbrfav == version_id) vehicle.favourite = "Y";
       else vehicle.favourite = 'N';
 
-      vehicle.vehicle_id = vehicle.self.id;
+      vehicle.vehicle_id = vehicle_obj.self.id;
       vehicle.version_id = version_id;
       vehicle.model_description =
         vehicle.veh_make_dsc + " " + vehicle.veh_model_dsc;
@@ -1897,11 +1895,11 @@ exports.view_vehicle_new = async (req, res) => {
         else vehicle.veh_ncd = 0;
       } else vehicle.veh_ncd = 0;
 
-      vehicle.insured_date = policy.startDate;
-      vehicle.expired_date = policy.endDate;
-      vehicle.policy_number = policy.policy.number;
-      vehicle.status = policy.policy.status == 'Active' ? "C" : "I";
-      vehicle.status_desc = policy.policy.status;
+      vehicle.insured_date = policy_information.startDate;
+      vehicle.expired_date = policy_information.endDate;
+      vehicle.policy_number = policy.number;
+      vehicle.status = policy.status == 'Active' ? "C" : "I";
+      vehicle.status_desc = policy.status;
 
       // Get Vehicle Object
       let veh = await psmbrveh.findOne({
@@ -2022,7 +2020,7 @@ exports.view_vehicle_new = async (req, res) => {
       }
 
       // Get Policy Holder
-      let holder_id = policy.policy.holder.id;
+      let holder_id = policy.holder.id;
       if (holder_id && !_.isEmpty(holder_id)) {
         // Get Policy Holder Information
         let holder_url =
@@ -2056,8 +2054,8 @@ exports.view_vehicle_new = async (req, res) => {
         vehicle.holder_name = "";
       }
 
-      vehicle.id = quotation_vehicle.self.id;
-      vehicle.createdAt = quotation_vehicle.createdAt;
+      vehicle.id = vehicle_obj.self.id;
+      vehicle.createdAt = vehicle_obj.createdAt;
 
       // vehicle.favourite = veh.psvehfav;
       vehicle.color = veh.psvehclr;
