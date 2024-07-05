@@ -35,7 +35,12 @@ module.exports = (sequelize, Sequelize) => {
         psppttyp: {
             type: Sequelize.STRING(100),
             defaultValue: ""
-            // Payment Type
+            // Payment Type (F - Full Payment, R - Recurring Payment)
+        },
+        pspptpss: {
+            type: Sequelize.STRING(1),
+            defaultValue: "N"
+            // Payment Processed ? (Y - Yes, N - No)
         }
     },
         { freezeTableName: true },
@@ -43,7 +48,7 @@ module.exports = (sequelize, Sequelize) => {
             indexes: [
                 {
                     unique: true,
-                    fields: ['psmbruid', 'pspolnum', 'pstagdat']
+                    fields: ['psmbruid', 'pspptpss', 'pspptdat']
                 }
             ]
         });

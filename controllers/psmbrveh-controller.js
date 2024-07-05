@@ -3002,7 +3002,7 @@ exports.complete_payment = async (req, res) => {
     let status = req.query.status ? req.query.status : false;
     let promo_reference = req.query.voucherReference ? req.query.voucherReference : "";
     let credits_reference = req.query.credits_reference ? req.query.credits_reference : "";
-    let bp_id = req.query.bp_id ? req.query.bp_id : "";
+    let bp_id = req.query.bpId ? req.query.bpId : "";
     let policy_number = req.query.policyNumber ? req.query.policyNumber : "";
     let payment_type = req.query.paymentType ? req.query.paymentType : "";
     let payment_amount = req.query.paymentAmount ? req.query.paymentAmount : "";
