@@ -1505,6 +1505,7 @@ exports.generateRewardReport = async (req, res) => {
           }
 
           if (account.psrwaprd) {
+            obj.psrwaprd = account.psrwaprd
             let product = await psrwprdp.findOne({
               where: { psprdcde: account.psrwaprd },
               raw: true,
@@ -1576,6 +1577,7 @@ exports.generateRewardReport = async (req, res) => {
     for (var i = 0; i < members.length; i++) {
       let member = members[i];
       let member_id = member.psrwmuid;
+      let psrwmbnm = member.psrwmbnm;
 
       let year_start = req.body.year_start;
       let month_start = req.body.month_start;
@@ -1601,7 +1603,7 @@ exports.generateRewardReport = async (req, res) => {
         for (var k = start.getMonth(); k < end.getMonth() + 1; k++) {
           let temp_start = new Date(start);
           temp_start.setDate(1);
-          temp_start.setMonth(i);
+          temp_start.setMonth(k);
 
           let temp_end = new Date(temp_start);
           temp_end.setMonth(temp_end.getMonth() + 1);
@@ -1671,6 +1673,7 @@ exports.generateRewardReport = async (req, res) => {
             pstrxerb: transactions.length>0?transactions[0].pstrxerb:0,
             year: j,
             psrwmuid: member_id,
+            psrwmbnm: psrwmbnm,
             psrwmphn: String(member.psrwmphn),
             month: await getMonthDescription(k),
             total_fc,
@@ -1719,6 +1722,7 @@ exports.generateRewardReport = async (req, res) => {
 
       for (var k = 0; k < mbrprcs.length; k++) {
         let mbrprc = mbrprcs[k];
+        let obj = {}
         obj.psrwmuid = member.psrwmuid;
         obj.psrwmbnm = member.psrwmbnm;
         obj.psprcrdt = await formatDate(mbrprc.psprcrdt);
@@ -1773,7 +1777,7 @@ exports.generateRewardReport = async (req, res) => {
 
       obj.utilisation = utilisation ? utilisation : 0;
       obj.psprcefd = await formatDate(promo.psprcefd);
-      obj.psprcexp = await formatDate(promo.psprcexp);
+      obj.psprcexp = promo.psprcexp? await formatDate(promo.psprcexp): "";
 
       rows.push(obj);
     }
@@ -2031,7 +2035,8 @@ exports.generateRewardReport = async (req, res) => {
     ];
   } else if (rpt_type == "FC") {
     header = [
-      { id: "total_fc", title: "Total Friend Credit" },
+      { id: "psrwmuid", title: "Membership ID" },
+      { id: "psrwmbnm", title: "Member Name" },
       { id: "fc_active", title: "Friend Credit Activate" },
       { id: "fc_inactive", title: "Friend Credit Pending Response" },
       { id: "pstrxurb", title: "Unearned Running" },
@@ -2110,8 +2115,7 @@ exports.generateRewardReport = async (req, res) => {
     rpt_type == "SC" ||
     rpt_type == "ADJ" ||
     rpt_type == "FC" ||
-    rpt_type == "PROMO" ||
-    rpt_type == "MBRPROMO"
+    rpt_type == "PROMO" 
   ) {
     report_type = await common.retrieveSpecificGenCodes(
       null,
@@ -2169,6 +2173,29 @@ exports.generateRewardReport = async (req, res) => {
     if (to) {
       title += " To Date:" + (await common.formatDate(to, "/"));
     }
+  } else if (rpt_type==="MBRPROMO"){
+    report_type = await common.retrieveSpecificGenCodes(
+      null,
+      "RWDRPTS",
+      rpt_type
+    );
+    filename = "" + report_type.prgedesc;
+    var title = "";
+    const currentDate = new Date();
+
+    var datePrinted = "Report: " + report_type.prgedesc;
+
+    if (from) {
+      datePrinted += " From " + (await common.formatDate(from, "/"));
+    }
+    if (to) {
+      datePrinted += " To " + (await common.formatDate(to, "/"));
+    }
+
+    const promoCode = await psrwprcp.findOne({where:{psprccde:req.body.psprccde},raw:true})
+
+    const formattedDate = await formatDateTime2(currentDate);
+    title = `Date Printed: ${formattedDate}\nPromo Code:${promoCode.psprcdsc}`;
   }
 
   let end = "";
