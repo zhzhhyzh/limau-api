@@ -1554,15 +1554,24 @@ async function retrieveFile(filename) {
       });
       if (file) {
         // Format Path
-        let DIR = "";
-        if (file.psdoctyp == "1") DIR = constant.documentTempPath;
-        else if (file.psdoctyp == "2")
-          DIR = constant.notificationAttachmentPath;
-        else if (file.psdoctyp == "3") DIR = constant.notificationImagePath;
-        else if (file.psdoctyp == "4") DIR = constant.emailAttachmentPath;
+        // let DIR = "";
+        // if (file.psdoctyp == "1") DIR = constant.documentTempPath;
+        // else if (file.psdoctyp == "2")
+        //   DIR = constant.notificationAttachmentPath;
+        // else if (file.psdoctyp == "3") DIR = constant.notificationImagePath;
+        // else if (file.psdoctyp == "4") DIR = constant.emailAttachmentPath;
 
-        if (!fs.existsSync(DIR + filename)) return reject("DOCUMENTNOTFOUND");
-        else return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: DIR + filename });
+        // if (!fs.existsSync(DIR + filename)) return reject("DOCUMENTNOTFOUND");
+        // else return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: DIR + filename });
+
+        let url = await file_common.generateS3URL(filename, false).catch(err => {
+          console.log("Retrieve File Error: ", err);
+        });
+        if(url && url != ""){
+          return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: url });
+        }else{
+          return reject("DOCUMENTNOTFOUND");
+        }
       } else return reject("DOCUMENTNOTFOUND");
     } catch (err) {
       return reject(err);
@@ -2159,8 +2168,8 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
             if (quotationFlag) {
               let SQL_QUO_Columns = "* ";
               let SQL_QUO_From =
-                "FROM igquomas ";
-              let SQL_QUO_Where = "WHERE igquosts IN ('Quoted', 'Incomplete', 'Referral', 'Referral Approved', 'MTA Approved') ";
+                "FROM igquomas A LEFT JOIN igcifmas B ON A.igcfuuid = B.igcfuuid LEFT JOIN igpolmas C ON A.igpluuid = C.igpluuid ";
+              let SQL_QUO_Where = "WHERE A.igquosts IN ('Quoted', 'Incomplete', 'Referral', 'Referral Approved', 'MTA Approved') ";
               for (var i = 0; i < rulesHeaderArray.length; i++) {
                 let headerObj = rulesHeaderArray[i];
                 //Retrieve file name
@@ -2194,7 +2203,7 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                     if (quotationRulesString === "") {
                       if (beforeDayFlag) {
                         quotationRulesString =
-                          "DATEDIFF(" +
+                          "DATEDIFF(A." +
                           ruleObj.field +
                           ", Now()) = " +
                           "'" +
@@ -2202,7 +2211,7 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                           "' ";
                       } else if (dateFlag) {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           " = " +
                           "'" +
@@ -2210,17 +2219,17 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                           "' ";
                       } else if (notEqualFlag) {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           " != " + "'" + ruleObj.value + "' ";
                       } else if (equalBoolean) {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           " = " + (ruleObj.value == "Y" ? "true" : "false") + " ";
                       } else {
                         quotationRulesString =
-                          "" +
+                          "A." +
                           ruleObj.field +
                           (ruleObj.value.indexOf("%") !== -1
                             ? " LIKE "
@@ -2234,7 +2243,7 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                         quotationRulesString +=
                           ruleObj.condition +
                           " " +
-                          "DATEDIFF(" +
+                          "DATEDIFF(A." +
                           ruleObj.field +
                           ", Now()) = " +
                           ruleObj.value +
@@ -2242,25 +2251,25 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
                       } else if (dateFlag) {
                         quotationRulesString +=
                           ruleObj.condition +
-                          " " +
+                          " A." +
                           ruleObj.field +
                           " = '" +
                           ruleObj.value +
                           "' ";
                       } else if (notEqualFlag) {
                         quotationRulesString += ruleObj.condition +
-                          "" +
+                          " A." +
                           ruleObj.field +
                           " != " + "'" + ruleObj.value + "' ";
                       } else if (equalBoolean) {
                         quotationRulesString += ruleObj.condition +
-                          "" +
+                          " A." +
                           ruleObj.field +
                           " = " + (ruleObj.value == "Y" ? "true" : "false") + " ";
                       } else {
                         quotationRulesString +=
                           ruleObj.condition +
-                          " " +
+                          " A." +
                           ruleObj.field +
                           (ruleObj.value.indexOf("%") !== -1
                             ? " LIKE "
@@ -2294,12 +2303,14 @@ async function retrieveRecipientsBySegmentRules(segmentCode) {
             let finalRows = [];
             if (rows.length > 0) {
               for (var i = 0; i < rows.length; i++) {
+                rows[i].recordType = "policy";
                 finalRows.push(rows[i]);
               }
             }
 
             if (quotationRows.length > 0) {
               for (var i = 0; i < quotationRows.length; i++) {
+                quotationRows[i].recordType = "quotation";
                 finalRows.push(quotationRows[i]);
               }
             }
@@ -2474,12 +2485,12 @@ async function writeImage(from, to, filename /*, org_filename*/, user, type) {
         }, raw: true
       });
       if (!docmas) return reject("DOCUMENTNOTFOUND");
-
+      
       // Find File
       let exists = fs.existsSync(from + "/" + filename);
       if (exists) {
         // Move File
-        await file_common.uploadS3Object(docmasm, to);
+        await file_common.uploadS3Object(docmas, to);
         // fs.renameSync(from + "/" + filename, to + "/" + filename);
 
 
@@ -2895,9 +2906,11 @@ async function formatPushRecvContent(receiver, template, incoming, payload) {
 
       let receiver_sid = [];
       let receiver_uid = [];
+      let receiver_email = [];
       for (var j = 0; j < receivers.length; j++) {
         receiver_sid.push(receivers[j].to);
         receiver_uid.push(receivers[j].uid);
+        receiver_email.push(receivers[j].email);
       }
       obj.receivers = receiver_sid;
 
@@ -2999,7 +3012,8 @@ async function formatPushRecvContent(receiver, template, incoming, payload) {
         type: template.psmsptyp,
         pskeybdy: template.pskeybdy,
         msgUrl: obj.psmsgurl,
-        attachment: obj.attachments
+        attachment: obj.attachments,
+        email: receiver_email
       });
     }
 
@@ -3103,7 +3117,8 @@ async function bulkSendEmail(
   template_code,
   segmentCode,
   notChannel,
-  notCategory
+  notCategory,
+  logHeader
 ) {
   return new Promise(async (resolve, reject) => {
     let chn = await pschnpar.findOne({
@@ -3124,8 +3139,13 @@ async function bulkSendEmail(
             template_code,
             segmentCode,
             notChannel,
-            notCategory
-          )
+            notCategory,
+            logHeader
+          ).then((result) => {
+            let isSuccess = false;
+            if (result && result.isSuccess) isSuccess = result.isSuccess;
+            return resolve({ result: true, isSuccess });
+          })
           .catch((err) => {
             return reject(err);
           });
@@ -3151,16 +3171,27 @@ async function osSendPush(
   pushNotSubType,
   pushNotkeyBody,
   notCategory,
-  type
+  type,
+  logHeader
 ) {
   return new Promise(async (resolve, reject) => {
     try {
+      let isSuccess = false;
       let receiverObj = receiver_object;
       let filteredReceiverObj = [];
-      filteredReceiverObj = await filterByNotificationPermission(receiverObj, notCategory);
-      if (filteredReceiverObj.length < 1) {
-        console.log("No Recipient Found");
-        return resolve(true);
+
+      if (
+        notCategory != "" && notCategory != "CLM" &&
+        notCategory != "GNR" && notCategory != "ONP" &&
+        notCategory != "POL" && notCategory != "SYP"
+      ) {
+        filteredReceiverObj = await filterByNotificationPermission(receiverObj, notCategory);
+        if (filteredReceiverObj.length < 1) {
+          console.log("No Recipient Found");
+          return resolve(true);
+        }
+      } else {
+        filteredReceiverObj = receiverObj;
       }
 
       // Get Channel
@@ -3191,18 +3222,23 @@ async function osSendPush(
       };
 
       // Write Header Log
-      let pRef = uuidv4();
-      await psnotdvh.create({
-        psnothrf: pRef,
-        psnotcde: template_code,
-        psnotchn: "PSH",
-        psnotpic: caller,
-        pssegcde: segmentCode,
-        psmsptyp: pushNotType,
-        psmspstp: pushNotSubType,
-        pskeybdy: pushNotkeyBody,
-        psnotcat: notCategory,
-      });
+      let pRef = "";
+      if (logHeader && logHeader != "") {
+        pRef = logHeader;
+      } else {
+        pRef = uuidv4();
+        await psnotdvh.create({
+          psnothrf: pRef,
+          psnotcde: template_code,
+          psnotchn: "PSH",
+          psnotpic: caller,
+          pssegcde: segmentCode,
+          psmsptyp: pushNotType,
+          psmspstp: pushNotSubType,
+          pskeybdy: pushNotkeyBody,
+          psnotcat: notCategory,
+        });
+      }
 
       // Calculate Receivers Count
       let sent = 0;
@@ -3331,6 +3367,7 @@ async function osSendPush(
             if (response.data.errors && response.data.errors.length > 0)
               error_push = true;
             if (!error_push) {
+              isSuccess = true;
               sent = sent + recv.receivers_uid.length;
               for (var i = 0; i < recv.receivers_uid.length; i++) {
                 let obj = recv.receivers_uid[i];
@@ -3361,29 +3398,31 @@ async function osSendPush(
           })
           .catch((error) => {
             console.log(error.response.data.errors)
-            //return reject(error);
+            // return error;
           });
       }
 
-      await psnotdvh.update(
-        {
-          psnotscn: sent, // - warning_user.length,
-          psnotfcn: failed, //warning_user.length,
-          psnotist: "CMP",
-          psnotext: "",
-          psnotdvd: new Date(),
-          psnotcmd: new Date(),
-        },
-        {
-          where: {
-            psnothrf: pRef,
+      if (!logHeader || logHeader == "") {
+        await psnotdvh.update(
+          {
+            psnotscn: sent, // - warning_user.length,
+            psnotfcn: failed, //warning_user.length,
+            psnotist: "CMP",
+            psnotext: "",
+            psnotdvd: new Date(),
+            psnotcmd: new Date(),
           },
-        }
-      );
+          {
+            where: {
+              psnothrf: pRef,
+            },
+          }
+        );
+      }
 
-      return resolve(true);
+      return resolve({ result: true, isSuccess: isSuccess });
     } catch (error) {
-      // console.error("Error Executing Push Notification", error && error.response ? error.response.data ? error.response.data : error.response : error);
+      //console.error("Error Executing Push Notification", error && error.response ? error.response.data ? error.response.data : error.response : error);
       return resolve(false);
     }
   });
@@ -3415,9 +3454,10 @@ async function formatReceiver(email, channel) {
               to: channel == "PSH" ? member.psmbrsid : member.psmbreml,
               pref_lang: member.psmbrpln,
               uid: member.psmbruid,
+              email: member.psmbreml
             });
           } else {
-            not_found.push({ to: obj, pref_lang: "1", uid: "" });
+            not_found.push({ to: obj, pref_lang: "1", uid: "", email: channel == "PSH" ? "" : obj });
           }
         }
 
@@ -3806,111 +3846,113 @@ async function shortenURL(url) {
   });
 }
 
-async function infoBipWhatsapp(receiver_object, template, type, sender, channel) {
+async function infoBipWhatsapp(receiver_object, template, type, sender, channel, logHeader) {
   return new Promise(async (resolve, reject) => {
-    //let url = channel.pschnenp + "/whatsapp/1/message/template";
-    let url = "https://" + channel.pschnenp + "/whatsapp/1/message/template";
-    let headers = {
-      "Authorization": "App " + channel.pschnapk,
-      "Content-Type": "application/json",
-      "Accept": "application/json"
-    }
+    try {
+      let isSuccess = false;
+      //let url = channel.pschnenp + "/whatsapp/1/message/template";
+      let url = "https://" + channel.pschnenp + "/whatsapp/1/message/template";
+      let headers = {
+        "Authorization": "App " + channel.pschnapk,
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      }
 
-    // Write Header
-    let pRef = uuidv4();
-    await psnotdvh.create({
-      psnothrf: pRef,
-      psnotcde: template.psnotcde ? template.psnotcde : "",
-      psnotchn: "WAP",
-      psnotpic: sender
-    });
-
-    // Calculate Receivers Count
-    let sent = 0;
-    let failed = 0;
-
-    for (var i = 0; i < receiver_object.length; i++) {
-      let recv = receiver_object[i];
-      // Check Receiver Preferred Language
-      let recipient = recv.receivers;
-      for (var z = 0; z < recipient.length; z++) {
-        let to = recipient[z];
-        let body = {
-          messages: [{
-            "from": channel.pschnunm,
-            "to": to,
-            "messageId": pRef,
-            "content": {
-              "templateName": recv.externalTemplateName,
-              "templateData": {
-                "body": {
-                  "placeholders": recv.metadata
-                }
-              },
-              "language": recv.language == "1" ? "en" : recv.language == "2" ? "ms" : "zh_CN"
-            }
-          }
-          ]
-        }
-
-        await postAPI(url, body, headers, sender, "").then(async (resp) => {
-          console.log("Resp", resp);
-          sent++;
-          // await psnotdvh.update({
-          //   psnotist: "CMP",
-          //   psnotdvd: new Date(),
-          //   psnotcmd: new Date(),
-          //   psnotfcn: 0,
-          //   psnotscn: 1
-          // }, {
-          //   where: {
-          //     psnothrf: pRef
-          //   }
-          // });
-
-          // // Write Success Body
-          await psnotdev.create({
-            psnotref: uuidv4(),
-            psnothrf: pRef,
-            psnottyp: type,
-            psnotttl: recv.externalTemplateName,
-            psnotmsg: recv.content,
-            psnotobj: "",
-            psnotchn: "WAP",
-            psnotist: "CMP",
-            psnotdvd: new Date(),
-            psnotcmd: new Date(),
-            psnotrcv: to,
-            psnotrcc: "",
-            psnotcif: "",
-            psnotlng: recv.language,
-            // psnotext: resp.id
-          })
-        }).catch(err => {
-          failed++;
-          console.log("Send Whatsapp Template Error: ", err.response && err.response.data ? err.response.data.requestError : err.response);
-          //return reject(err);
+      // Write Header Log
+      let pRef = "";
+      if (logHeader && logHeader != "") {
+        pRef = logHeader;
+      } else {
+        pRef = uuidv4();
+        await psnotdvh.create({
+          psnothrf: pRef,
+          psnotcde: template.psnotcde ? template.psnotcde : "",
+          psnotchn: "WAP",
+          psnotpic: sender
         });
       }
-    }
 
-    await psnotdvh.update(
-      {
-        psnotscn: sent, // - warning_user.length,
-        psnotfcn: failed, //warning_user.length,
-        psnotist: "CMP",
-        psnotext: "",
-        psnotdvd: new Date(),
-        psnotcmd: new Date(),
-      },
-      {
-        where: {
-          psnothrf: pRef,
-        },
+      // Calculate Receivers Count
+      let sent = 0;
+      let failed = 0;
+
+      for (var i = 0; i < receiver_object.length; i++) {
+        let recv = receiver_object[i];
+        // Check Receiver Preferred Language
+        let recipient = recv.receivers;
+        for (var z = 0; z < recipient.length; z++) {
+          let to = recipient[z];
+          let body = {
+            messages: [{
+              "from": channel.pschnunm,
+              "to": to,
+              "messageId": pRef,
+              "content": {
+                "templateName": recv.externalTemplateName,
+                "templateData": {
+                  "body": {
+                    "placeholders": recv.metadata
+                  }
+                },
+                "language": recv.language == "1" ? "en" : recv.language == "2" ? "ms" : "zh_CN"
+              }
+            }
+            ]
+          }
+
+          await postAPI(url, body, headers, sender, "").then(async (resp) => {
+            console.log("Resp", resp);
+            isSuccess = true;
+            sent++;
+
+            // Write Success Body
+            await psnotdev.create({
+              psnotref: uuidv4(),
+              psnothrf: pRef,
+              psnottyp: type,
+              psnotttl: recv.externalTemplateName,
+              psnotmsg: recv.content,
+              psnotobj: "",
+              psnotchn: "WAP",
+              psnotist: "CMP",
+              psnotdvd: new Date(),
+              psnotcmd: new Date(),
+              psnotrcv: to,
+              psnotrcc: "",
+              psnotcif: "",
+              psnotlng: recv.language,
+              // psnotext: resp.id
+            })
+          }).catch(err => {
+            failed++;
+            console.log("Send Whatsapp Template Error: ", err.response && err.response.data ? err.response.data.requestError : err.response);
+            //return reject(err);
+          });
+        }
       }
-    );
 
-    return resolve(true);
+      if (!logHeader || logHeader == "") {
+        await psnotdvh.update(
+          {
+            psnotscn: sent, // - warning_user.length,
+            psnotfcn: failed, //warning_user.length,
+            psnotist: "CMP",
+            psnotext: "",
+            psnotdvd: new Date(),
+            psnotcmd: new Date(),
+          },
+          {
+            where: {
+              psnothrf: pRef,
+            },
+          }
+        );
+      }
+      return resolve({ result: true, isSuccess: isSuccess });
+    } catch (error) {
+      //console.error("Error Executing Push Notification", error && error.response ? error.response.data ? error.response.data : error.response : error);
+      return resolve(false);
+    }
   });
 }
 

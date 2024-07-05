@@ -233,7 +233,7 @@ exports.list = async (req, res) => {
     }
 
     obj.psrqtstd = await common.formatDate(obj.psrqtstd, "-");
-    obj.psrqtmkd = await common.formatDate(obj.psrqtmkd, "-");
+    obj.psrqtmkd = await common.formatDateTime(obj.psrqtmkd, "12");
 
     newRows.push(obj);
   }
@@ -370,7 +370,7 @@ exports.approve = async (req, res) => {
 
         const t = await connection.sequelize.transaction();
 
-        pscmkrqt
+        await pscmkrqt
           .update(new_rqt, {
             where: {
               id: rqt.id,
@@ -381,15 +381,14 @@ exports.approve = async (req, res) => {
           })
           .then(async () => {
             let errFlag = false;
-
+let url =  "http://localhost:"+process.env.PORT+"/api/"+
+  (req.body.psrqtsts === "APV"
+    ? cmkpar.pscmkaac
+    : cmkpar.pscmkrac)
             if (req.body.psrqtsts === "REJ" || req.body.psrqtsts === "APV") {
-              axios
+              await axios
                 .post(
-                  `${req.headers.origin+"/api/"+
-                    req.body.psrqtsts === "APV"
-                      ? cmkpar.pscmkaac
-                      : cmkpar.pscmkrac
-                  }`,
+                 url,
                   JSON.parse(req.body.psrqtbdy),
                   {
                     headers: {
@@ -400,6 +399,13 @@ exports.approve = async (req, res) => {
                   }
                 )
                 .then(async function (response) {
+                  if(response.status>=400){
+                     await t.rollback();
+                      errFlag = true;
+
+                      console.log(err);
+                      return returnError(req, 500, "UNEXPECTEDERROR", res);
+                  }
                   let notipf = await psnotipf.findOne({
                     where: {
                       psnotcde:
@@ -414,7 +420,7 @@ exports.approve = async (req, res) => {
                   });
                   let message = await common.formatTemplate(notipf, 1, {});
 
-                  general
+                  await general
                     .sendEmail(
                       req,
                       user.psusreml,
@@ -429,12 +435,12 @@ exports.approve = async (req, res) => {
                       ""
                     )
                     .catch(async (err) => {
-                      await t.rollback();
-                      errFlag = true;
+                      // await t.rollback();
+                      // errFlag = true;
 
                       console.log("Send Email Error");
                       console.log(err);
-                      return returnError(req, 500, "SENDEMAILERROR", res);
+                      // return returnError(req, 500, "SENDEMAILERROR", res);
                     });
                 })
                 .catch(async function (error) {
@@ -459,7 +465,8 @@ exports.approve = async (req, res) => {
               return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
             }
           })
-          .catch((err) => {
+          .catch(async (err) => {
+            await t.rollback()
             console.log(err);
             return returnError(req, 500, "UNEXPECTEDERROR", res);
           });

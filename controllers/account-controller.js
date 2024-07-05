@@ -66,11 +66,11 @@ exports.account = async (req, res) => {
       mtd, ytd, ltd
     }
 
-    if(account.psrwacbl && !_.isEmpty(account.psrwacbl)){
+    if (account.psrwacbl && !_.isEmpty(account.psrwacbl)) {
       account.psrwacbl = await common.format_number(account.psrwacbl);
     }
 
-    if(account.psrwaubl && !_.isEmpty(account.psrwaubl)){
+    if (account.psrwaubl && !_.isEmpty(account.psrwaubl)) {
       account.psrwaubl = await common.format_number(account.psrwaubl);
     }
 
@@ -116,65 +116,21 @@ exports.referral_information = async (req, res) => {
     temp_end.setMonth(temp_end.getMonth() + 1);
     temp_end.setDate(temp_end.getDate() - 1);
 
-    // Get Referee in this month
-    let referees = await psmbrref.findAll({
-      where: {
-        psmbrrmi: member_id,
-        psrefdat: {
-          [Op.and]: [
-            { [Op.gte]: temp_start },
-            { [Op.lte]: temp_end }
-          ]
-        }
-      }, raw: true, order: [['psrefdat', 'asc']]
-    })
-
-    let active = 0;
-    let inactive = 0;
-    let referrer_earned = 0;
-    let referee_earned = 0;
-    for (var j = 0; j < referees.length; j++) {
-      let referee = referees[j];
-
-      if (referee.psreftf1 && !_.isEmpty(referee.psreftf1)) {
-        // Find Referee Earned Amount
-        let trx = await psrwdtrx.findOne({
-          where: {
-            pstrxref: referee.psreftf1
-          }, raw: true
-        });
-        if (trx) referee_earned = parseFloat(referee_earned) + parseFloat(trx.pstrxamt);
-      }
-
-      if (referee.psrefsts == 'Y') {
-        active++;
-
-        if (referee.psreftf2 && !_.isEmpty(referee.psreftf2)) {
-          // Find Referrer Earned Amount
-          let trx = await psrwdtrx.findOne({
-            where: {
-              pstrxref: referee.psreftf2
-            }, raw: true
-          });
-          if (trx) referrer_earned = parseFloat(referrer_earned) + parseFloat(trx.pstrxamt);
-        }
-      }
-      else {
-        inactive++;
-      }
-    }
+  let { total_fc, fc_active, fc_inactive, referrer_earned, referee_earned } = await rewards_common.fc_profiling(member_id,temp_start,temp_end)
 
     monthly_records.push({
       date: await getMonthDescription(i),
-      total_fc: referees.length,
-      fc_active: active,
-      fc_inactive: inactive,
+      total_fc,
+      fc_active,
+      fc_inactive,
       referrer_earned,
       referee_earned
     });
   }
 
-  return returnSuccess(200, monthly_records, res);
+  if(monthly_records.length > 0) return returnSuccess(200, { total: monthly_records.length, data: monthly_records }, res); 
+  else return returnSuccess(200, { total: 0, data: [] }, res);
+  
 }
 
 exports.expiring_credits = async (req, res) => {

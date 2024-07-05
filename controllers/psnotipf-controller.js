@@ -30,6 +30,7 @@ const common = require('../common/common');
 const connection = require("../common/db");
 const genConfig = require("../constant/generalConfig");
 const general = require("../common/general");
+const file_common = require("../common/file-common");
 
 // Input Validation
 const validateNotificationMsgInput = require('../validation/psnotipf-validation');
@@ -155,11 +156,22 @@ exports.findOne = async (req, res) => {
                     }, raw: true
                 });
                 if (docmas) {
+                    let document_url = "";
+                    document_url = await file_common.generateS3URL(docmas.psdocfnm, false).catch((err) => {
+                        console.log("Document URL Error: ", err);
+                    });
+                    let download_url = "";
+                    download_url = await file_common.generateS3URL(docmas.psdocfnm, true).catch((err) => {
+                        console.log("Download URL Error: ", err);
+                    });
+
                     attachments.push({
                         psdocfnm: docmas.psdocfnm,
                         psdoconm: docmas.psdoconm,
                         psdocudt: docmas.psdocudt,
-                        psdocext: docmas.psdocext
+                        psdocext: docmas.psdocext,
+                        document_url: document_url || "",
+                        download_url: download_url || ""
                     });
                 }
             }
@@ -342,16 +354,16 @@ exports.maintain = async (req, res) => {
                                 toMove.push(obj);
 
                                 // Update Document
-                                await psdocmas.update({
-                                    psdoctyp: req.body.psnotchn == "PSH" ? "3" : "4"
-                                }, {
-                                    where: {
-                                        psdocfnm: obj
-                                    }, transaction: t
-                                }).catch(err => {
-                                    console.log("Update Document Master Error", err);
-                                    err_ind = true;
-                                });
+                                // await psdocmas.update({
+                                //     psdoctyp: req.body.psnotchn == "PSH" ? "3" : "4"
+                                // }, {
+                                //     where: {
+                                //         psdocfnm: obj
+                                //     }, transaction: t
+                                // }).catch(err => {
+                                //     console.log("Update Document Master Error", err);
+                                //     err_ind = true;
+                                // });
                             }).catch(err => {
                                 console.log("Write Attachment Error", err);
                                 err_ind = true;
@@ -372,10 +384,23 @@ exports.maintain = async (req, res) => {
                 let path = req.body.psnotchn == "PSH" ? genConfig.notificationImagePath : genConfig.emailAttachmentPath;
                 for (var i = 0; i < toMove.length; i++) {
                     let obj = toMove[i];
-                    let temp_path = path + obj;
-                    if (fs.existsSync(genConfig.documentTempPath + obj)) {
-                        fs.renameSync(genConfig.documentTempPath + obj, temp_path);
-                    }
+                    //let temp_path = path + obj;
+                    // if (fs.existsSync(genConfig.documentTempPath + obj)) {
+                    //     fs.renameSync(genConfig.documentTempPath + obj, temp_path);
+                    // }
+
+                    await common
+                        .writeImage(
+                            genConfig.documentTempPath,
+                            path,
+                            obj,
+                            // req.body.psdoconm,
+                            req.user.psusrunm,
+                            req.body.psnotchn == "PSH" ? "3" : "4"
+                        )
+                        .catch(async (err) => {
+                            console.log(err);
+                        });
                 }
                 let created = data.get({ plain: true });
                 let created2 = data2.get({ plain: true });
@@ -430,16 +455,16 @@ exports.maintain = async (req, res) => {
                                 to_add.push(obj);
 
                                 // Update Document
-                                await psdocmas.update({
-                                    psdoctyp: req.body.psnotchn == "PSH" ? "3" : "4"
-                                }, {
-                                    where: {
-                                        psdocfnm: obj
-                                    }, transaction: t
-                                }).catch(err => {
-                                    console.log("Update Document Master Error", err);
-                                    err_ind = true;
-                                });
+                                // await psdocmas.update({
+                                //     psdoctyp: req.body.psnotchn == "PSH" ? "3" : "4"
+                                // }, {
+                                //     where: {
+                                //         psdocfnm: obj
+                                //     }, transaction: t
+                                // }).catch(err => {
+                                //     console.log("Update Document Master Error", err);
+                                //     err_ind = true;
+                                // });
                             }).catch(err => {
                                 console.log("Write Attachment Error", err);
                                 err_ind = true;
@@ -506,17 +531,32 @@ exports.maintain = async (req, res) => {
                 if (to_add.length > 0) {
                     for (var i = 0; i < to_add.length; i++) {
                         let obj = to_add[i];
-                        let temp_path = path + obj;
-                        fs.renameSync(genConfig.documentTempPath + obj, temp_path)
+                        //let temp_path = path + obj;
+                        //fs.renameSync(genConfig.documentTempPath + obj, temp_path)
+                        await common
+                            .writeImage(
+                                genConfig.documentTempPath,
+                                path,
+                                obj,
+                                // req.body.psdoconm,
+                                req.user.psusrunm,
+                                req.body.psnotchn == "PSH" ? "3" : "4"
+                            )
+                            .catch(async (err) => {
+                                console.log(err);
+                            });
                     }
                 }
 
                 if (to_remove.length > 0) {
                     for (var i = 0; i < to_remove.length; i++) {
                         let obj = to_remove[i];
-                        let temp_path = path + obj;
-                        if (fs.existsSync(temp_path))
-                            fs.unlinkSync(genConfig.emailAttachmentPath + temp_path)
+                        // let temp_path = path + obj;
+                        // if (fs.existsSync(temp_path))
+                        //     fs.unlinkSync(genConfig.emailAttachmentPath + temp_path)
+                        await file_common.deleteS3Object(obj).catch(err => {
+                            console.log("Delete File Error", err);
+                        });
                     }
                 }
 
@@ -616,16 +656,16 @@ exports.maintain = async (req, res) => {
                     });
                     if (doc) {
                         // Update Document
-                        await psdocmas.update({
-                            psdoctyp: update_rec.psnotchn == "PSH" ? "3" : "4"
-                        }, {
-                            where: {
-                                id: doc.id
-                            }, transaction: t
-                        }).catch(err => {
-                            console.log("Update Document Master Error", err);
-                            err_ind = true;
-                        });
+                        // await psdocmas.update({
+                        //     psdoctyp: update_rec.psnotchn == "PSH" ? "3" : "4"
+                        // }, {
+                        //     where: {
+                        //         id: doc.id
+                        //     }, transaction: t
+                        // }).catch(err => {
+                        //     console.log("Update Document Master Error", err);
+                        //     err_ind = true;
+                        // });
 
                         if (err_ind) break;
                         // Create Attachment
@@ -669,14 +709,18 @@ exports.maintain = async (req, res) => {
                             where: {
                                 id: doc.id
                             }, transaction: t
-                        }).then(() => {
+                        }).then(async () => {
                             // Remove Physical File
-                            let path = "";
-                            if (req.body.psnotchn == "PSH") path = genConfig.notificationImagePath + doc.psdocfnm;
-                            else path = genConfig.emailAttachmentPath + doc.psdocfnm;
-                            let exist = fs.existsSync(path);
+                            //let path = "";
+                            // if (req.body.psnotchn == "PSH") path = genConfig.notificationImagePath + doc.psdocfnm;
+                            // else path = genConfig.emailAttachmentPath + doc.psdocfnm;
+                            // let exist = fs.existsSync(path);
+                            let exist = await file_common.checkFileExistence(doc.psdocfnm).catch((err) => {
+                                console.log("Check File Existence Error: ", err)
+                            });
+
                             if (exist) {
-                                to_remove_att.push(path);//fs.unlinkSync(genConfig.documentAttachmentPath + doc.psdocfnm)
+                                to_remove_att.push(doc.psdocfnm);//fs.unlinkSync(genConfig.documentAttachmentPath + doc.psdocfnm)
                             }
                         }).catch(err => {
                             rem_err = true;
@@ -707,23 +751,39 @@ exports.maintain = async (req, res) => {
                 if (req.body.psnotchn == "PSH") path = genConfig.notificationImagePath;
                 else path = genConfig.emailAttachmentPath;
 
+                console.log("to_add>>>", to_add);
                 for (var i = 0; i < to_add.length; i++) {
                     let obj = to_add[i];
-                    let temp_path = path + obj;
-                    if (fs.existsSync(genConfig.documentTempPath + obj)) {
-                        fs.renameSync(genConfig.documentTempPath + obj, temp_path);
-                        console.log("Moved Document : " + genConfig.documentTempPath + obj + " > " + temp_path)
-                    }
+                    //let temp_path = path + obj;
+                    // if (fs.existsSync(genConfig.documentTempPath + obj)) {
+                    //     fs.renameSync(genConfig.documentTempPath + obj, temp_path);
+                    //     console.log("Moved Document : " + genConfig.documentTempPath + obj + " > " + temp_path)
+                    // }
+                    await common
+                        .writeImage(
+                            genConfig.documentTempPath,
+                            path,
+                            obj,
+                            // req.body.psdoconm,
+                            req.user.psusrunm,
+                            req.body.psnotchn == "PSH" ? "3" : "4"
+                        )
+                        .catch(async (err) => {
+                            console.log(err);
+                        });
                 }
 
                 // Delete Document
                 for (var i = 0; i < to_remove_att.length; i++) {
                     let obj = to_remove_att[i];
                     // let temp_path = path + obj;
-                    if (fs.existsSync(obj)) {
-                        fs.unlinkSync(obj);
-                        console.log("Removed Document : " + obj)
-                    }
+                    // if (fs.existsSync(obj)) {
+                    //     fs.unlinkSync(obj);
+                    //     console.log("Removed Document : " + obj)
+                    // }
+                    await file_common.deleteS3Object(obj).catch(err => {
+                        console.log("Delete File Error", err);
+                    });
                 }
 
                 return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
@@ -787,6 +847,23 @@ exports.delete = async (req, res) => {
             console.log("Delete header error", err);
             return returnError(req, 500, "UNEXPECTEDERROR", res);
         });
+
+        //Get all the attachment
+        let allAttachment = await psnotatt.findAll({
+            where: {
+                psnotcde: req.body.psnotcde,
+                psnotchn: req.body.psnotchn
+            }, attributes: ["psmsgatt"], raw: true, transaction: t
+        });
+
+        if (allAttachment && allAttachment.length > 0) {
+            for (var a = 0; a < allAttachment.length; a++) {
+                let attObj = allAttachment[a];
+                await file_common.deleteS3Object(attObj.psmsgatt).catch(async (err) => {
+                    console.log("Delete S3 Attachment Error: ", err);
+                });
+            }
+        }
 
         await psnotatt.destroy({
             where: {
@@ -1072,6 +1149,35 @@ exports.new_message = async (req, res) => {
                     scheduleAtt.push(doc.sysname);
                 } else {
                     // Find S3
+                    let path = "";
+                    if (req.body.channel == "PSH") path = genConfig.notificationImagePath;
+                    else path = genConfig.emailAttachmentPath;
+
+                    await common
+                        .writeImage(
+                            genConfig.documentTempPath,
+                            path,
+                            att,
+                            // req.body.psdoconm,
+                            req.user.psusrunm,
+                            req.body.channel == "PSH" ? "3" : "4"
+                        ).then(async () => {
+                            let doc = await common.retrieveFile(att).catch(err => {
+                                console.log("File Retrieval Error", err);
+                            });
+
+                            if (doc) {
+                                att_option.push({
+                                    filename: doc.name,
+                                    sysname: doc.sysname,
+                                    path: doc.path
+                                });
+                                scheduleAtt.push(doc.sysname);
+                            }
+                        })
+                        .catch(async (err) => {
+                            console.log(err);
+                        });
                 }
             }
             if ((req.body.attachment).length > 0 && att_option.length < 1) {
@@ -2075,11 +2181,21 @@ exports.list_history_template_detail = async (req, res) => {
                                 }, raw: true
                             });
                             if (docmas) {
+                                let document_url = "";
+                                document_url = await file_common.generateS3URL(docmas.psdocfnm, false).catch((err) => {
+                                    console.log("Document URL Error: ", err);
+                                });
+                                let download_url = "";
+                                download_url = await file_common.generateS3URL(docmas.psdocfnm, true).catch((err) => {
+                                    console.log("Download URL Error: ", err);
+                                });
                                 attachments.push({
                                     psdocfnm: docmas.psdocfnm,
                                     psdoconm: docmas.psdoconm,
                                     psdocudt: docmas.psdocudt,
-                                    psdocext: docmas.psdocext
+                                    psdocext: docmas.psdocext,
+                                    document_url: document_url || "",
+                                    download_url: download_url || ""
                                 });
                             }
                         }
@@ -2102,36 +2218,38 @@ exports.list_history_recipients = async (req, res) => {
     if (!req.query.id) return returnError(req, 500, "RECORDIDISREQUIRED", res);
     if (!req.query.language) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
-    await psnotdev.findOne({
+    let histories = await psnotdev.findAll({
         where: {
             psnothrf: req.query.id,
             psnotlng: req.query.language
         },
         raw: true,
-    }).then((notdev) => {
-        if (notdev) {
-            if (notdev.psnotrcv !== "") {
-                let recipitnesStr = notdev.psnotrcv;
-                let recipientsArr = recipitnesStr.split(",");
-                let returnResult = [];
-                for (var i = 0; i < recipientsArr.length; i++) {
-                    let obj = recipientsArr[i];
-                    returnResult.push({
-                        id: i,
-                        email: obj
-                    })
-                }
-                return returnSuccess(200, { total: recipientsArr.length, data: returnResult, extra: { file: '' } }, res);
-            } else {
-                return returnSuccess(200, { total: 0, data: [] }, res);
-            }
-        } else {
-            return returnSuccess(200, { total: 0, data: [] }, res);
-        }
-    }).catch((err) => {
-        console.log(err);
-        return returnError(req, 500, "UNEXPECTEDERROR", res);
     });
+
+    let finalResult = [];
+    let idCounter = 0;
+    if (histories && histories.length > 0) {
+        for (var i = 0; i < histories.length; i++) {
+            let historyObj = histories[i];
+            if (historyObj.psnotrcv !== "") {
+                let recipitnesStr = historyObj.psnotrcv;
+                let recipientsArr = recipitnesStr.split(",");
+                for (var z = 0; z < recipientsArr.length; z++) {
+                    let obj = recipientsArr[z];
+                    idCounter++;
+                    finalResult.push({
+                        id: idCounter,
+                        email: obj
+                    });
+                }
+                
+            }
+        }
+
+        return returnSuccess(200, { total: finalResult.length, data: finalResult, extra: { file: '' } }, res);
+    } else {
+        return returnSuccess(200, { total: 0, data: [] }, res);
+    }
 }
 
 exports.list_scheduled_recipients = async (req, res) => {
@@ -2211,11 +2329,21 @@ exports.upcoming_schedule_detail = async (req, res) => {
                                 }, raw: true
                             });
                             if (docmas) {
+                                let document_url = "";
+                                document_url = await file_common.generateS3URL(docmas.psdocfnm, false).catch((err) => {
+                                    console.log("Document URL Error: ", err);
+                                });
+                                let download_url = "";
+                                download_url = await file_common.generateS3URL(docmas.psdocfnm, true).catch((err) => {
+                                    console.log("Download URL Error: ", err);
+                                });
                                 attachments.push({
                                     psdocfnm: docmas.psdocfnm,
                                     psdoconm: docmas.psdoconm,
                                     psdocudt: docmas.psdocudt,
-                                    psdocext: docmas.psdocext
+                                    psdocext: docmas.psdocext,
+                                    document_url: document_url || "",
+                                    download_url: download_url || ""
                                 });
                             }
                         }
