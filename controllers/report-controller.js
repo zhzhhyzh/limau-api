@@ -1140,7 +1140,7 @@ exports.generateRewardReport = async (req, res) => {
             }
           }
 
-          if (transaction.transCreatedAt) {
+          if (transaction.createdAt) {
             obj.transCreatedAt = await formatDate(transaction.createdAt);
           } else obj.transCreatedAt = "";
           if (transaction.pstrxdat) {
@@ -1804,7 +1804,7 @@ exports.generateRewardReport = async (req, res) => {
         where: { pstrnscd: transaction.pstrxtcd },
         raw: true,
       });
-      obj.pstrxtcd = transaction.pstrxtcd;
+      obj.pstrxtcd = transaction.pstrxtcd+ tranCode.pstrndscs ;
       if (tranCode.pstrnaf1 === "BAL") {
         obj.earned = ""
         if(tranCode.pstrndcr==="DR") obj.earned+="-"
