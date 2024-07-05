@@ -447,6 +447,70 @@ function get_vehicle_information(i2go_token, vehicle_id, member_id) {
     else return resolve(vehicle)
   })
 }
+
+function group_vehicle(orders) {
+  return new Promise(async (resolve, reject) => {
+    let grouped_item = [];
+    for (var i = 0; i < orders.length; i++) {
+      let obj = orders[i];
+
+      if (obj && obj.item && obj.item.attributes.length > 0) {
+        let app_vehicle = await getVehicle_field(obj.item.attributes, "app_vehicle");
+        if (app_vehicle && !_.isEmpty(app_vehicle)) {
+          let id = obj.href.split("/");
+          id = id[id.length - 1];
+
+          grouped_item.push({
+            type: obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type,
+            sub_type: obj.type == 'CoverNote' ? obj.item && obj.item.number.indexOf("GAP") != -1 ? "GAP" : "Policy" : "",
+            number: obj.number,
+            vehicle_id: app_vehicle,
+            order_id: obj.type == 'Quotation' ? id : "",
+            version_id: obj.type == 'Policy' || obj.type == 'CoverNote' ? id : "",
+            vehicle: obj.item,
+            position: await assign_position(obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type),
+            amount: obj.amount ? obj.amount : "0.00",
+            nextRenewalDate: obj.nextRenewalDate ? obj.nextRenewalDate : ""
+          })
+        }
+      }
+    }
+
+    // Sort by Type
+    grouped_item = grouped_item.sort((a, b) => {
+      if (a.position > b.position) return 1;
+      if (a.position < b.position) return -1;
+
+      return 0;
+    });
+
+    // Group them Properly
+    const groupedByVehicleId = grouped_item.reduce((itm, item) => {
+      if (!itm[item.vehicle_id]) {
+        itm[item.vehicle_id] = {
+          type: item.type,
+          sub_type: item.sub_type,
+          order_id: item.order_id,
+          version_id: item.version_id,
+          vehicle_id: item.vehicle_id,
+          number: item.number,
+          vehicle: item.vehicle,
+          grouped_vehicle: [],
+          position: item.position,
+          amount: item.amount,
+          nextRenewalDate: item.nextRenewalDate,
+        };
+      }
+
+      itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.order_id, version_id: item.version_id });
+
+      return itm;
+    }, {});
+    const result = Object.values(groupedByVehicleId);
+
+    return resolve(result)
+  })
+}
 // Internal Function
 async function retrieve_vehicle_info(nvic, headers_i2go, member_id) {
   return new Promise(async (resolve, reject) => {
@@ -571,6 +635,29 @@ function format_vehicle_payload(attributes) {
     return resolve({ veh_no, veh_make, veh_model, veh_variant, veh_year });
   })
 }
+
+function assign_position(type) {
+  return new Promise((resolve, reject) => {
+    let position = 0;
+    switch (type) {
+      case "Policy":
+        position = 1;
+        break;
+      case "CoverNote":
+        position = 2;
+        break;
+      case "Quotation":
+        position = 3;
+        break;
+      case "GAP":
+        position = 4;
+        break;
+      default: break;
+    }
+    return resolve(position);
+  })
+}
+
 module.exports = {
   getVehicle_field,
   deactivate_tag,
@@ -583,5 +670,6 @@ module.exports = {
   get_quotation_pricing,
   get_partner_records,
   get_vehicle_quotation_count,
-  get_vehicle_information
+  get_vehicle_information,
+  group_vehicle
 };

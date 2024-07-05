@@ -1052,7 +1052,7 @@ exports.findQuotation = async (req, res) => {
 }
 
 exports.update_color = async (req, res) => {
-    if (!req.body.veh_id) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+    if (!req.body.vehicle_id) return returnError(req, 500, "RECORDIDISREQUIRED", res);
     // Validation
     const veh_clr = req.body.veh_clr ? req.body.veh_clr : "";
     if (!veh_clr || _.isEmpty(veh_clr)) return returnError(req, 400, { veh_clr: "FIELDISREQUIRED" }, res);
@@ -1066,7 +1066,7 @@ exports.update_color = async (req, res) => {
             // Find Vehicle
             let vehicle = await psmbrveh.findOne({
                 where: {
-                    psmbrvid: req.body.veh_id,
+                    psmbrvid: req.body.vehicle_id,
                 }, raw: true
             });
             if (vehicle) {
@@ -3002,7 +3002,7 @@ exports.complete_payment = async (req, res) => {
     let status = req.query.status ? req.query.status : false;
     let promo_reference = req.query.voucherReference ? req.query.voucherReference : "";
     let credits_reference = req.query.credits_reference ? req.query.credits_reference : "";
-    let bp_id = req.query.bp_id ? req.query.bp_id : "";
+    let bp_id = req.query.bpId ? req.query.bpId : "";
     let policy_number = req.query.policyNumber ? req.query.policyNumber : "";
     let payment_type = req.query.paymentType ? req.query.paymentType : "";
     let payment_amount = req.query.paymentAmount ? req.query.paymentAmount : "";
@@ -3131,7 +3131,7 @@ exports.complete_payment = async (req, res) => {
                             psvehchs: vehicle.psvehchs,
                             psvehcpl: vehicle.psvehcpl
                         }, vehicle.psmdruid);
-                        
+
                         // Create Payment 
                         await psmbrppt.create({
                             psmbruid: bp_id,
