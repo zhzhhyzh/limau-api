@@ -3006,8 +3006,8 @@ exports.get_pg_url = async (req, res) => {
             let pg_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_pg_url.url;
             let body_i2go = {
                 "incompleteOrder": order_id,
-                "successUrl": "https://web-limau.33digitec.xyz/payment/callback?order_id=" + order_id + "&status=success",
-                "failUrl": "https://web-limau.33digitec.xyz/payment/callback?order_id=" + order_id + "&status=failed",
+                "successUrl": process.env.LIMAU_URL + "/payment/callback?order_id=" + order_id + "&status=success",
+                "failUrl": process.env.LIMAU_URL + "/payment/callback?order_id=" + order_id + "&status=failed",
                 "extraData": extraData
             }
 
