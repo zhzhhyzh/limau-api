@@ -8,6 +8,7 @@ const _ = require("lodash");
 const psemldtl = db.psemldtl;
 const prrpthis = db.prrpthis;
 const psmbrprf = db.psmbrprf;
+const psdocmas = db.psdocmas;
 
 // Common Function
 const Op = db.Sequelize.Op;
@@ -15,6 +16,8 @@ const returnError = require("../common/error");
 const returnSuccess = require("../common/success");
 const returnSuccessMessage = require("../common/successMessage");
 const common = require("../common/common");
+const generalConfig = require("../constant/generalConfig");
+const file_common = require("../common/file-common");
 
 // Input Validation
 const validatePsemldtlInput = require("../validation/psemldtl-validation");
@@ -543,8 +546,8 @@ exports.generateReport = async (req, res) => {
   // console.log("type>>>>", type)
   // console.log("date>>>>", date)
   // console.log("format>>>>", format)
-
-  common
+  let download_url = "";
+  await common
     .writeReport(
       req,
       header,
@@ -555,12 +558,33 @@ exports.generateReport = async (req, res) => {
       date,
       format,
       req.body.htmlCode
-    )
+    ).then(async () => {
+      let docTyp = "10";
+      // Write to Document Master
+      await psdocmas.create({
+        psdocfnm: filename,
+        psdoconm: filename,
+        psdocext: end,
+        psdoctyp: docTyp
+      }).then(async () => {
+        await common.writeImage(
+          generalConfig.reportPath,
+          generalConfig.reportPath,
+          filename,
+          req.user.prusrunam,
+          docTyp
+        ).then(async ()=> {
+          download_url = await file_common.generateS3URL(filename, true).catch(err => { return "" });
+        }).catch(async (err) => {
+          console.log("Error while Writing File:", err);
+        });
+      });
+    })
     .catch((err) => {
       console.log(err);
     });
 
-  return returnSuccess(200, { filename }, res);
+  return returnSuccess(200, { filename, download_url }, res);
   // } return returnSuccessMessage(req, 200, "REQUESTSUBMITTED", res);
 };
 async function formatMonth(month, type) {
