@@ -352,13 +352,14 @@ exports.list_vehicles_new = async (req, res) => {
           "psvehnnm",
         ],
       });
+
+      let vehicle_id = "";
       if (!vehicle) {
         if (!obj.version_id || _.isEmpty('' + obj.version_id)) continue;
 
         // Patch back the vehicle
         let quotation_obj = {};
         let order_id = "";
-        let vehicle_id = "";
         let vehicle_obj = {};
 
         let policy = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, true, req.user.psmbruid).catch(err => {
@@ -925,6 +926,10 @@ exports.update_additional = async (req, res) => {
   if (auto_renewal != "N" && auto_renewal != "Y")
     return returnError(req, 400, { auto_renewal: "INVALIDDATAVALUE" }, res);
 
+  let utilize_credit = req.body.utilize_credit ? req.body.utilize_credit : "N";
+  if (utilize_credit != "N" && utilize_credit != "Y")
+    return returnError(req, 400, { utilize_credit: "INVALIDDATAVALUE" }, res);
+
   let member = await psmbrprf.findOne({
     where: {
       psmbruid: req.user.psmbruid,
@@ -1168,14 +1173,33 @@ exports.update_additional = async (req, res) => {
   if (plan == "Y") plan = "Yearly";
   else if (plan == "M") plan = "Monthly";
 
-
   let recurring = false;
   //await getVehicle_field(quotation.attributes ?)
   if (quotation.attributes && quotation.attributes.length > 0) {
     recurring = await getVehicle_field(quotation.attributes, "auto_debit", false);
+    if (!recurring || _.isEmpty('' + recurring)) recurring = false;
   }
+  if (recurring) recurring = "Y";
+  else recurring = "N";
 
-  if (quotation.paymentScheme != plan || recurring != auto_debit) {
+  let auto_renew = false;
+  //await getVehicle_field(quotation.attributes ?)
+  if (quotation.attributes && quotation.attributes.length > 0) {
+    auto_renew = await getVehicle_field(quotation.attributes, "auto_renewal", false);
+    if (!auto_renew || _.isEmpty('' + auto_renew)) auto_renew = false;
+  }
+  if (auto_renew) auto_renew = "Y";
+  else auto_renew = "N";
+
+  let use_credit = false;
+  if (quotation.attributes && quotation.attributes.length > 0) {
+    use_credit = await getVehicle_field(quotation.attributes, "utilize_credit", false);
+    if (!use_credit || _.isEmpty('' + use_credit)) use_credit = false;
+  }
+  if (use_credit) use_credit = "Y";
+  else use_credit = "N";
+
+  if (quotation.paymentScheme != plan || recurring != auto_debit || auto_renew != auto_renewal || use_credit != utilize_credit) {
     // Trigger Patch Incomplete Order
     let patch_order_url =
       process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_patch.url;
@@ -1189,7 +1213,8 @@ exports.update_additional = async (req, res) => {
       option.paymentScheme = plan,
         option.recurrenceScheme = plan
     }
-    if (recurring != auto_debit) {
+
+    if (recurring != auto_debit || auto_renew != auto_renewal || use_credit != utilize_credit) {
       option.attributes = [
         {
           "key": "auto_debit",
@@ -1203,8 +1228,15 @@ exports.update_additional = async (req, res) => {
           "key_display": "Next Cycle Auto Renewal",
           "value_display": auto_renewal == 'Y' ? "Yes" : "No"
         },
+        {
+          "key": "utilize_credit",
+          "value": utilize_credit == 'Y' ? true : false,
+          "key_display": "Utilize Credits",
+          "value_display": utilize_credit == 'Y' ? "Yes" : "No"
+        },
       ]
     }
+
     let patch_order = await common
       .postAPI(
         patch_order_url,
@@ -2739,14 +2771,17 @@ exports.get_pricing = async (req, res) => {
       let recurring = "";
       if (quotation.attributes && quotation.attributes.length > 0) {
         recurring = await getVehicle_field(quotation.attributes, "auto_debit", false);
+        if (!recurring || _.isEmpty('' + recurring)) recurring = false;
       }
       let renewal = "";
       if (quotation.attributes && quotation.attributes.length > 0) {
         renewal = await getVehicle_field(quotation.attributes, "auto_renewal", false);
+        if (!renewal || _.isEmpty('' + renewal)) renewal = false;
       }
       let utilize_credit = "";
       if (quotation.attributes && quotation.attributes.length > 0) {
         utilize_credit = await getVehicle_field(quotation.attributes, "utilize_credit", false);
+        if (!utilize_credit || _.isEmpty('' + utilize_credit)) utilize_credit = false;
       }
 
       let quotation_obj = {
@@ -2765,9 +2800,9 @@ exports.get_pricing = async (req, res) => {
         financed_by: financed_by,
         effective_date: quotation.startDate,
         veh_reason: veh_reason,
-        auto_debit: _.isEmpty(recurring) ? false : recurring,
-        renewal: _.isEmpty(renewal) ? false : renewal,
-        utilize_credit: _.isEmpty(utilize_credit) ? false : utilize_credit
+        auto_debit: recurring ? "Y" : "N",
+        auto_renewal: renewal ? "Y" : "N",
+        utilize_credit: utilize_credit ? "Y" : "N"
       };
 
       if (sm_roadTax || oy_roadTax) {
