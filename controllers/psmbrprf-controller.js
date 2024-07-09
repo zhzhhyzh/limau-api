@@ -1558,7 +1558,7 @@ exports.update_step = async (req, res) => {
 };
 
 exports.member_info = async (req, res) => {
-  if (req.headers["api-key"] != "b52743d5-2cb3-425c-a03f-f60c097e39f6")
+  if(req.headers["api-key"] != process.env.MEMBER_API_KEY)
     return returnError(req, 500, "INVALIDAUTHORITY", res);
   let option = {};
 
