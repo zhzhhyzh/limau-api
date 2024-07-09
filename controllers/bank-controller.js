@@ -41,7 +41,7 @@ exports.list_accounts = async (req, res) => {
     let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, false, req.user.psmbruid);
     if (!policy_information && _.isEmpty(policy_information)) return returnSuccess(200, { data: [] }, res);
 
-    let get_banks_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_list.url;
+    let get_banks_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_list.url;
     get_banks_url = get_banks_url.replace("{{partnerID}}", policy_information.policy.holder.id);
 
     let banks = await common.getAPI(get_banks_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -76,7 +76,7 @@ exports.create_account = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
-    let partner_id = req.body.partner_id ? req.body.partner_id : "";
+    let version_id = req.body.version_id ? req.body.version_id : "";
     let bank_name = req.body.bank_name ? req.body.bank_name : "";
     let bank_code = req.body.bank_code ? req.body.bank_code : "";
     let holder_name = req.body.holder_name ? req.body.holder_name : "";
@@ -86,15 +86,15 @@ exports.create_account = async (req, res) => {
     let errors = {};
     let err_ind = false;
 
-    if (!partner_id || _.isEmpty(partner_id)) {
+    if (!version_id || _.isEmpty(version_id)) {
         err_ind = true;
-        errors.partner_id = "FIELDISREQUIRED"
+        errors.version_id = "FIELDISREQUIRED"
     }
     if (!bank_name || _.isEmpty(bank_name)) {
         err_ind = true;
         errors.bank_name = "FIELDISREQUIRED"
     }
-    if (!bank_code || _.isEmpty(bank_code)) {
+    if (!bank_code || _.isEmpty('' + bank_code)) {
         err_ind = true;
         errors.bank_code = "FIELDISREQUIRED"
     }
@@ -114,15 +114,23 @@ exports.create_account = async (req, res) => {
     }
     if (err_ind) return returnError(req, 400, errors, res);
 
-    let create_bank_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_add.url;
+    // Get Policy Holder
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, false, req.user.psmbruid);
+    if (!policy_information ||
+        !policy_information.policy ||
+        !policy_information.policy.holder ||
+        !policy_information.policy.holder.id) return returnError(req, 400, { version_id: "INVALIDDATAVALUE" }, res);
+
+
+    let create_bank_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_add.url;
 
     let body_create = {
-        "businessPartner": partner_id,
+        "businessPartner": policy_information.policy.holder.id,
         "bankName": bank_name,
         "bankCode": bank_code,
         "holderName": holder_name,
         "accountNumber": account_number,
-        "is_default": is_default == "Y" ? true : false
+        "is_default": true
     }
 
     let created = await common.postAPI(create_bank_url, body_create, headers_i2go, req.user.psmbruid, "C").catch(err => {
@@ -175,7 +183,7 @@ exports.update_account = async (req, res) => {
     }
     if (err_ind) return returnError(req, 400, errors, res);
 
-    let update_bank_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_upd.url;
+    let update_bank_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_upd.url;
     update_bank_url = update_bank_url.replace("{{bankAccountID}}", req.body.account_id)
 
     let body_patch = {
@@ -209,7 +217,7 @@ exports.delete_account = async (req, res) => {
     let account_id = req.body.account_id ? req.body.account_id : "";
     if (!account_id || _.isEmpty(account_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
-    let delete_bank_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_bank_del.url;
+    let delete_bank_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_bank_del.url;
     delete_bank_url = delete_bank_url.replace("{{bankAccountID}}", account_id)
 
     let created = await common.postAPI(delete_bank_url, {}, headers_i2go, req.user.psmbruid, "C", 'D').catch(err => {
@@ -217,6 +225,29 @@ exports.delete_account = async (req, res) => {
         return "";
     });
 
-    if (!created || _.isEmpty(created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
+    if (!created || _.isEmpty('' + created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
     else return returnSuccessMessage(req, 200, "RECORDDELETED", res);
+}
+
+exports.bank_list = async (req, res) => {
+    let member = await psmbrprf.findOne({
+        where: {
+            psmbruid: req.user.psmbruid
+        }, raw: true
+    });
+    if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+    const headers_i2go = {
+        "Content-Type": 'application/json',
+        "Authorization": 'i2go-id ' + member.psmbrptk
+    }
+
+    let get_bank_list_url = process.env.I2GO_BASE_URL + i2goConfig.i2go_bank_name.url;
+
+    let banks = await common.getAPI(get_bank_list_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
+        console.log("Delete Bank Account Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+        return [];
+    });
+
+    return returnSuccess(200, banks, res);
 }

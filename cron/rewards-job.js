@@ -8,8 +8,11 @@ const psrwdpol = db.psrwdpol;
 const psrwdmbr = db.psrwdmbr;
 const psmbrstp = db.psmbrstp;
 const pssysjob = db.pssysjob;
+const psmbrppt = db.psmbrppt;
 
 const common = require('../common/common');
+const vehicle_common = require('../common/vehicle-common');
+
 const general = require("../common/general");
 const rewards_common = require('../common/rewards-common');
 const i2goConfig = require("../constant/i2goConfig");
@@ -112,7 +115,7 @@ async function patch_policy_information() {
                 let policy_id = policy[i].psrwpoid;
 
                 // Get Policy
-                let policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+                let policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
                 policy_url = policy_url.replace("{{policyID}}", policy_id);
                 policy_url = policy_url + "/?expand=versions";
 
@@ -143,6 +146,75 @@ async function patch_policy_information() {
     });
 }
 
+async function create_policy_profiling() {
+    cron.schedule('0 */12 * * *', async function () {
+        try {
+            console.log("Policy Profiling Update/Create -- Start");
+
+            let start = new Date();
+            let today_start = new Date(start);
+            today_start.setHours(0, 0, 0, 0);
+            let today_end = new Date(start);
+            today_end.setHours(23, 59, 59, 999);
+
+            // Check Payment
+            let payments = await psmbrppt.findAll({
+                where: {
+                    pspptpss: "N"
+                }, raw: true
+            });
+
+            console.log("Records > " + payments.length);
+            for (var i = 0; i < payments.length; i++) {
+                let payment = payments[i];
+                let policy = await psrwdpol.findOne({
+                    where: {
+                        psrwpoid: payment.pspptpol
+                    }, raw: true
+                });
+                if (!policy) continue;
+
+                // Find Profiling Based on Policy Start Date
+                let policy_start_date = new Date(policy.psrwpstd);
+                policy_start_date.setHours(0, 0, 0, 0);
+                let profiling = await psrwdpfl.findAll({
+                    where: {
+                        psrwpref: policy.psrwpref,
+                        pspflstd: {
+                            [Op.lt]: policy_effective
+                        },
+                    }, raw: true
+                });
+
+                // Get Pricing
+                const headers_i2go = {
+                    "Content-Type": 'application/json',
+                    "Authorization": 'i2go-id ' + process.env.I2GO_SYSTEM_TOKEN
+                }
+
+                let pricing = await vehicle_common.get_quotation_pricing(headers_i2go, payment.pspptodr, "SYS").catch(err => {
+                    return ""
+                })
+
+                if (!profiling && pricing) {
+                    // Create Profiling
+                    if (payment.psppttyp == 'F') {
+                        // Create Full Year
+                        await rewards_common.generate_profiling(payment.psmbruid, policy_number, "Yearly", payment.pspptodr, pricing.yearly.basicOd, pricing.yearly.basicOd);
+                    } else if (payment.psppttyp == 'R') {
+                        // Create Full Year but Payment is Monthly
+                        await rewards_common.generate_profiling(payment.psmbruid, policy_number, "Monthly", payment.pspptodr, pricing.yearly.basicOd, pricing.monthly.basicOd);
+                    }
+                }
+            }
+
+            console.log("Policy Profiling Update/Create -- Completed");
+        } catch (err) {
+            console.log("Policy Profiling Update/Create -- Error", err);
+        }
+    });
+}
+
 async function housekeep_member_step() {
     cron.schedule('0 1 * * *', async function () {
         try {
@@ -168,7 +240,7 @@ async function housekeep_member_step() {
 
                 if (invalidRecords.length > 0) {
                     let invalidRecordID = [];
-                    for(var z = 0; z < invalidRecords.length; z++){
+                    for (var z = 0; z < invalidRecords.length; z++) {
                         invalidRecordID.push(invalidRecords[z].id);
                     }
                     await psmbrstp.destroy({
@@ -226,4 +298,5 @@ module.exports = {
     calculateRewardsProfiling: calculateRewardsProfiling,
     patch_policy_information: patch_policy_information,
     housekeep_member_step: housekeep_member_step,
+    create_policy_profiling: create_policy_profiling
 }

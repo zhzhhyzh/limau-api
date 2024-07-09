@@ -29,6 +29,7 @@ const connection = require("../common/db");
 const rewards_common = require("../common/rewards-common");
 const claim_common = require("../common/claim-common");
 const vehicle_common = require("../common/vehicle-common");
+const file_common = require("../common/file-common");
 
 // Input Validation
 
@@ -52,7 +53,7 @@ exports.list_vehicles = async (req, res) => {
   };
 
   let get_orders_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_vehicles.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_vehicles.url;
   get_orders_url = get_orders_url.replace("{{user}}", req.user.psmbrpid);
 
   let orders = await common
@@ -114,7 +115,7 @@ exports.list_vehicles = async (req, res) => {
 
           // // Get Policy Version
           // let policy_url =
-          //   i2goConfig.i2go_base.url +
+          //   process.env.I2GO_BASE_URL +
           //   "" +
           //   i2goConfig.i2go_policy_version_detail.url;
           // policy_url = policy_url.replace("{{versionID}}", version_id);
@@ -185,6 +186,7 @@ exports.list_vehicles = async (req, res) => {
 
           if (veh_img) {
             vehicle.image = veh_img.psdocfnm;
+            vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
             vehicle.color_codes = veh_img.psclrcde.split(",");
             vehicle.color = veh_img.psbdyclr;
           } else {
@@ -228,6 +230,7 @@ exports.list_vehicles = async (req, res) => {
 
             if (veh_img) {
               vehicle.image = veh_img.psdocfnm;
+              vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
               vehicle.color_codes = veh_img.psclrcde.split(",");
               vehicle.color = veh_img.psbdyclr;
             } else {
@@ -252,7 +255,7 @@ exports.list_vehicles = async (req, res) => {
             ? vehicle.psvehnnm
             : vehicle_name, // Nick Name - New Field
           vehicle_description: veh_description,
-          vehicle_image: vehicle.image,
+          vehicle_image: vehicle.image_url,
           vehicle_color: vehicle.color_codes,
           color: vehicle.color,
           veh_style: vehicle.psvehbtp,
@@ -281,6 +284,183 @@ exports.list_vehicles = async (req, res) => {
     });
 
     return returnSuccess(200, { data: newRows }, res);
+  }
+};
+
+exports.list_vehicles_new = async (req, res) => {
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
+
+  let get_orders_url =
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_vehicles.url;
+  get_orders_url = get_orders_url.replace("{{user}}", req.user.psmbrpid);
+
+  let orders = await common
+    .getAPI(get_orders_url, {}, headers_i2go, req.user.psmbruid, "C", false)
+    .catch((err) => {
+      console.log(
+        "Get Vehicle Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
+      return "";
+    });
+
+  if (!orders || _.isEmpty(orders))
+    return returnSuccess(200, { total: 0, data: [] }, res);
+  else {
+    // Get Quotation
+    let newRows = await vehicle_common.group_vehicle(orders);
+
+    let formatted = [];
+    for (var i = 0; i < newRows.length; i++) {
+      let obj = newRows[i];
+
+      // Format Vehicle Details
+      let vehicle_name = await getVehicle_field(obj.vehicle.attributes, "app_vehicle");
+      let veh_make = await getVehicle_field(obj.vehicle.attributes, "make");
+      let veh_model = await getVehicle_field(obj.vehicle.attributes, "model");
+      let veh_year = await getVehicle_field(obj.vehicle.attributes, "year_of_manufacture");
+
+      let veh_description = veh_make + " " + veh_model + " " + veh_year;
+      let veh_no = await getVehicle_field(obj.vehicle.attributes, "vehicle_registration_number");
+
+      // Get Local Vehicle
+      let vehicle = await psmbrveh.findOne({
+        where: {
+          psvehnme: vehicle_name
+        },
+        raw: true,
+        attributes: [
+          "psvehfav",
+          "psvehact",
+          "psvehbtp",
+          "psvehclr",
+          "psvehnnm",
+        ],
+      });
+      if (!vehicle) {
+        if (!obj.version_id || _.isEmpty('' + obj.version_id)) continue;
+
+        // Patch back the vehicle
+        let quotation_obj = {};
+        let order_id = "";
+        let vehicle_id = "";
+        let vehicle_obj = {};
+
+        let policy = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, true, req.user.psmbruid).catch(err => {
+          return "";
+        });
+
+        if (!policy || _.isEmpty(policy)) continue;
+        else {
+          quotation_obj = policy.order;
+          order_id = policy.order.self.id;
+          vehicle_id = policy.vehicle.self.id;
+          vehicle_obj = policy.vehicle;
+        }
+
+        // Check Existing UUID
+        let vehicle_app_name = "";
+        let existing_vehicle = await psmbrveh.findOne({
+          where: {
+            psmbrvid: vehicle_id
+          }, raw: true
+        });
+        if (existing_vehicle) vehicle_app_name = existing_vehicle.psvehnme;
+
+        // Patch Back the Vehicle Information
+        vehicle = await vehicle_common.create_vehicle_object(vehicle_obj, quotation_obj.holder.id, req.user.psmbruid, order_id, headers_i2go, vehicle_app_name);
+      }
+      else vehicle_id = vehicle.psmbrvid;
+
+      // Get Images
+      let veh_img = await psvehpar.findOne({
+        where: {
+          psbdytyp: vehicle.psvehbtp,
+          psbdyclr: vehicle.psvehclr,
+        },
+        raw: true,
+      });
+
+      if (!veh_img) {
+        veh_img = await psvehpar.findOne({
+          where: {
+            psbdytyp: vehicle.psvehbtp,
+            psbdyclr: "BLK",
+          },
+          raw: true,
+        });
+      }
+
+      if (veh_img) {
+        vehicle.image = veh_img.psdocfnm;
+        vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });;
+        vehicle.color_codes = veh_img.psclrcde.split(",");
+        vehicle.color = veh_img.psbdyclr;
+      } else {
+        vehicle.image = "";
+        vehicle.color = "BLK";
+        vehicle.color_codes = ["#000000", "#4D4D4D"];
+      }
+
+      formatted.push({
+        order_type: obj.type,
+        order_id: obj.order_id,
+        vehicle_id: obj.vehicle_id,
+        version_id: obj.version_id,
+        veh_no: veh_no,
+        psvehcpl: veh_no,
+        status: obj.type == "Quotation" ? !_.isNaN(parseFloat(obj.amount)) ? "R" : "P" : "C", // R - Quoted, P - Processing, C - Completed
+        amount: await format_decimalToFixed(obj.amount), // Quotation Amount
+        nextRenewal: obj.nextRenewalDate, // Policy Next Renewal Date
+        vehicle_nickname: vehicle.psvehnnm
+          ? vehicle.psvehnnm
+          : vehicle_name, // Nick Name - New Field
+        vehicle_description: veh_description,
+        vehicle_image: vehicle.image_url,
+        vehicle_color: vehicle.color_codes,
+        color: vehicle.color,
+        veh_style: vehicle.psvehbtp,
+        isFavourite: member.psmbrfav == obj.version_id ? "Y" : "N",
+        isActive: vehicle.psvehact,
+        position: obj.position,
+        id: obj.grouped_vehicle,
+        id_type: obj.id_type
+      });
+    }
+
+    // Sorting
+    formatted = formatted.sort((a, b) => {
+      // Sort by Type (Ascending since P is before Q)
+      // if (a.position > b.position) return 1;
+      // if (a.position < b.position) return -1;
+
+      // Sort by isActive (Descending since N is before Y)
+      if (a.isActive > b.isActive) return -1;
+      if (a.isActive < b.isActive) return 1;
+
+      // Sort by isFavourite (Descending since N is before Y)
+      if (a.isFavourite > b.isFavourite) return -1;
+      if (a.isFavourite < b.isFavourite) return 1;
+
+      return 0;
+    });
+
+    return returnSuccess(200, { data: formatted }, res);
   }
 };
 
@@ -324,7 +504,7 @@ exports.update_vehicle = async (req, res) => {
 
   // Get Quotation Information
   let quotation_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
   quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
   let quotation = await common
     .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C")
@@ -397,7 +577,7 @@ exports.update_vehicle = async (req, res) => {
 
   // Format Patch Vehicle Path
   let patch_vehicle_path =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
   patch_vehicle_path = patch_vehicle_path.replace(
     "{{vehicle}}",
     vehicle_i2go.self.id
@@ -468,7 +648,7 @@ exports.update_vehicle_additional = async (req, res) => {
 
   // Get Quotation Information
   let quotation_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
   quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
   let quotation = await common
     .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C")
@@ -582,7 +762,7 @@ exports.update_vehicle_additional = async (req, res) => {
     );
 
     // Get Vehicle CC
-    let get_details_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_style.url;
+    let get_details_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_style.url;
     get_details_url = get_details_url.replace("{{nvic}}", veh_nvic);
     let veh_data = await common.getAPI(get_details_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
       console.log("Get Vehicle CC Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -644,7 +824,7 @@ exports.update_vehicle_additional = async (req, res) => {
 
   // Format Patch Vehicle Path
   let patch_vehicle_path =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
   patch_vehicle_path = patch_vehicle_path.replace(
     "{{vehicle}}",
     vehicle_i2go.self.id
@@ -690,7 +870,7 @@ exports.update_vehicle_additional = async (req, res) => {
     if (from.getTime() != body_from.getTime()) {
       re_rate_ind = true;
       // Patch Order
-      let patch_order_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_incomplete_patch.url;
+      let patch_order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_patch.url;
       patch_order_url = patch_order_url.replace("{{incompleteOrderID}}", order_id);
 
       let patch_order = await common.postAPI(patch_order_url,
@@ -707,7 +887,7 @@ exports.update_vehicle_additional = async (req, res) => {
   }
 
   if (re_rate_ind) {
-    let rate_path = i2goConfig.i2go_base.url + i2goConfig.i2go_incomplete_rate.url;
+    let rate_path = process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
     rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
     await common.postAPI(rate_path, {
       "checkBusinessRules": false,
@@ -759,7 +939,7 @@ exports.update_additional = async (req, res) => {
   };
 
   let quotation_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
   quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
   let quotation = await common
     .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C")
@@ -957,7 +1137,7 @@ exports.update_additional = async (req, res) => {
 
   // Trigger Patch Vehicle
   let patch_vehicle_path =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
   patch_vehicle_path = patch_vehicle_path.replace(
     "{{vehicle}}",
     vehicle_i2go.self.id
@@ -998,7 +1178,7 @@ exports.update_additional = async (req, res) => {
   if (quotation.paymentScheme != plan || recurring != auto_debit) {
     // Trigger Patch Incomplete Order
     let patch_order_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_incomplete_patch.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_patch.url;
     patch_order_url = patch_order_url.replace(
       "{{incompleteOrderID}}",
       order_id
@@ -1050,7 +1230,7 @@ exports.update_additional = async (req, res) => {
 
   // Trigger Patch Rate API
   let rate_path =
-    i2goConfig.i2go_base.url + i2goConfig.i2go_incomplete_rate.url;
+    process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
   rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
   await common
     .postAPI(
@@ -1115,7 +1295,7 @@ exports.view_vehicle = async (req, res) => {
   if (!version_id) {
     // Get Policy Version by Quotation
     let quotation_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
     quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
     quotation = await common
       .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C", true)
@@ -1142,7 +1322,7 @@ exports.view_vehicle = async (req, res) => {
 
   // Get Policy Information
   let policy_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
   policy_url = policy_url.replace("{{versionID}}", version_id);
   // policy_url = policy_url.replace("?expand=policy", "");
 
@@ -1164,7 +1344,7 @@ exports.view_vehicle = async (req, res) => {
 
   if (!quotation_vehicle || _.isEmpty(quotation_vehicle)) {
     // Get Item Information
-    let url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+    let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
     url = url.replace("{{vehicle}}", policy.items[0].id);
 
     quotation_vehicle = await common
@@ -1215,7 +1395,7 @@ exports.view_vehicle = async (req, res) => {
     )
     // Get Vehicle NCD Percentage
     if (vehicle.veh_ncd > 0) {
-      let get_ncd_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_ncd_percentage.url;
+      let get_ncd_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_ncd_percentage.url;
       get_ncd_url = get_ncd_url.replace("{{key}}", vehicle.veh_ncd && vehicle.veh_ncd > 5 ? 5 : vehicle.veh_ncd);
       let ncd = await common.getAPI(get_ncd_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
         return "";
@@ -1253,7 +1433,7 @@ exports.view_vehicle = async (req, res) => {
 
     // Get List of Related BPs
     let bps_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_list.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
     bps_url = bps_url.replace("{{versionID}}", version_id);
     bps_url = bps_url.replace("{{relationID}}", "");
 
@@ -1294,7 +1474,7 @@ exports.view_vehicle = async (req, res) => {
     }
 
     let get_relationship_types =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
     get_relationship_types = get_relationship_types.replace("{{RELATION}}", "");
 
     let relationships = await common.getAPI(
@@ -1353,7 +1533,7 @@ exports.view_vehicle = async (req, res) => {
     if (holder_id && !_.isEmpty(holder_id)) {
       // Get Policy Holder Information
       let holder_url =
-        i2goConfig.i2go_base.url +
+        process.env.I2GO_BASE_URL +
         "" +
         i2goConfig.i2go_driver_detail_specific.url;
       holder_url = holder_url.replace("{{partnerID}}", holder_id);
@@ -1410,12 +1590,12 @@ exports.view_vehicle = async (req, res) => {
     }
     if (veh_img) {
       vehicle.image = veh_img.psdocfnm;
+      vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });
       vehicle.color_codes = veh_img.psclrcde.split(",");
       vehicle.color = veh_img.psbdyclr;
     } else vehicle.image = "";
 
     // Get Vehicle Pricing Information
-
     //if (policy.recurrenceScheme == "Monthly") {
     let vehicle_pricing = await vehicle_common.get_quotation_pricing(headers_i2go, order_id);
     if (policy.recurrenceScheme == 'Yearly') vehicle_pricing = vehicle_pricing.yearly;
@@ -1434,8 +1614,36 @@ exports.view_vehicle = async (req, res) => {
         vehicle.next_payment = "";
       } else {
         vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.firstMonth);
-        vehicle.payment_balance = "0.00";
-        vehicle.next_payment = new Date();
+
+        // Get Upcoming Payment
+        let upcoming_payment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upcoming_payment.url;
+        upcoming_payment_url = upcoming_payment_url.replace("{{user}}", member.psmbrpid);
+
+        let upcoming_payment = await common.getAPI(upcoming_payment_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
+          console.log(
+            "Get Upcoming Payment Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
+          return "";
+        });
+        upcoming_payment = upcoming_payment.payments;
+        if (upcoming_payment && upcoming_payment.length > 0) {
+          upcoming_payment = upcoming_payment[0];
+          let remaining_term = parseInt(upcoming_payment.remaining_term);
+          let remaining_balance = parseFloat(upcoming_payment.amount) * parseInt(upcoming_payment.remaining_term);
+
+          vehicle.payment_balance = remaining_balance;
+          vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
+          vehicle.terms = _.padStart(12 - remaining_term, 2, '0') + "/12";
+        } else {
+          vehicle.payment_balance = "0.00";
+          vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
+          vehicle.terms = "01/12";
+        }
       }
     } else {
       vehicle.premium = "0.00";
@@ -1569,6 +1777,499 @@ exports.view_vehicle = async (req, res) => {
   } else return returnError(req, 500, "NORECORDFOUND", res);
 };
 
+exports.view_vehicle_new = async (req, res) => {
+  let id = req.query.id ? req.query.id : [];
+
+  if (!id || _.isEmpty(id) || id.length < 1) {
+    return returnError(req, 500, "RECORDIDISREQUIRED", res);
+  }
+
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
+
+  let policies = [];
+  for (var i = 0; i < id.length; i++) {
+    let obj = id[i];
+
+    let quotation_start = "";
+    let quotation_end = "";
+    let version_id = obj.version_id;
+    let order_id = obj.order_id;
+    if ((!version_id || _.isEmpty('' + version_id)) && (!order_id || _.isEmpty('' + order_id))) continue;
+
+    if (!version_id || _.isEmpty('' + version_id)) {
+      // Get Policy Version by Quotation
+      let quotation_url =
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
+      quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
+      let quotation = await common
+        .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C", true)
+        .catch((err) => {
+          console.log(
+            "Get Quotation Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
+          return "";
+        });
+      if (!quotation || _.isEmpty(quotation)) continue;
+      else {
+        version_id = quotation.policyVersion.id;
+      }
+    } else version_id = obj.version_id;
+
+    // Get Policy Information
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, true, req.user.psmbruid).catch(err => {
+      return "";
+    });
+
+    if (!policy_information || _.isEmpty(policy_information)) continue;
+
+    let policy = policy_information.policy;
+    let quotation = policy_information.order;
+    let vehicle_obj = policy_information.vehicle;
+
+    if (!policy) continue;
+    if (!order_id) order_id = quotation.self.id;
+
+    if (vehicle_obj) {
+      let vehicle = await vehicle_mapping(vehicle_obj.attributes);
+      if (member.psmbrfav == version_id) vehicle.favourite = "Y";
+      else vehicle.favourite = 'N';
+
+      vehicle.vehicle_id = vehicle_obj.self.id;
+      vehicle.version_id = version_id;
+      vehicle.model_description =
+        vehicle.veh_make_dsc + " " + vehicle.veh_model_dsc;
+      vehicle.vehicle_name = await getVehicle_field(
+        vehicle_obj.attributes,
+        "app_vehicle"
+      );
+      if (quotation && !_.isEmpty(quotation)) {
+        vehicle.auto_debit = await getVehicle_field(quotation.attributes, "auto_debit");
+      } else vehicle.auto_debit = "N"
+      vehicle.sum_insured = await format_decimalToFixed(
+        await getVehicle_field(vehicle_obj.attributes, "sum_insured_adjusted")
+      );
+      vehicle.purpose_description = await getVehicle_display(
+        vehicle_obj.attributes,
+        "reason"
+      );
+      vehicle.usage_description = await getVehicle_display(
+        vehicle_obj.attributes,
+        "type_of_use"
+      );
+      vehicle.veh_seat = await getVehicle_field(
+        vehicle_obj.attributes,
+        "seat_capacity"
+      )
+      vehicle.veh_postcode = await getVehicle_field(
+        vehicle_obj.attributes,
+        "vehicle_used_location_postcode"
+      )
+      vehicle.veh_ncd = await getVehicle_field(
+        vehicle_obj.attributes,
+        "curr_ncd_level"
+      )
+      // Get Vehicle NCD Percentage
+      if (vehicle.veh_ncd > 0) {
+        let get_ncd_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_ncd_percentage.url;
+        get_ncd_url = get_ncd_url.replace("{{key}}", vehicle.veh_ncd && vehicle.veh_ncd > 5 ? 5 : vehicle.veh_ncd);
+        let ncd = await common.getAPI(get_ncd_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
+          return "";
+        });
+        if (ncd && ncd.length > 0 && !_.isEmpty(ncd)) vehicle.veh_ncd = ncd[0].value;
+        else vehicle.veh_ncd = 0;
+      } else vehicle.veh_ncd = 0;
+
+      vehicle.insured_date = policy_information.startDate;
+      vehicle.expired_date = policy_information.endDate;
+      vehicle.policy_number = policy.number;
+      vehicle.status = policy.status == 'Active' ? "C" : "I";
+      vehicle.status_desc = policy.status;
+
+      // Get Vehicle Object
+      let veh = await psmbrveh.findOne({
+        where: {
+          psvehnme: vehicle.vehicle_name,
+        },
+        raw: true,
+      });
+      if (veh)
+        vehicle.nick_name = veh.psvehnnm
+          ? veh.psvehnnm
+          : vehicle.vehicle_name;
+      else {
+        vehicle.nick_name = vehicle.vehicle_name;
+        veh = {
+          psvehfav: "N",
+          psvehclr: "BLK",
+          psvehact: "Y",
+          psvehbtp: "SDN",
+        };
+      }
+
+      // Get List of Related BPs
+      let bps_url =
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
+      bps_url = bps_url.replace("{{versionID}}", version_id);
+      bps_url = bps_url.replace("{{relationID}}", "");
+
+      let bps = await common.getAPI(
+        bps_url,
+        {},
+        headers_i2go,
+        req.user.psmbruid,
+        "C",
+        true
+      ).catch((err) => {
+        console.log(
+          "Get BPs Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return [];
+      });
+
+      let bp_arr = [];
+      for (var j = 0; j < bps.length; j++) {
+        let nickname = await psmbrdnm.findOne({
+          where: {
+            psmbruid: req.user.psmbruid,
+            psmdruid: bps[j].linkedBusinessPartner.self.id
+          }, raw: true
+        })
+
+        bp_arr.push({
+          bp_id: bps[j].linkedBusinessPartner.self.id,
+          bp_name: bps[j].linkedBusinessPartner.fullName,
+          relationship: bps[j].relationshipType.id,
+          nick_name: nickname ? nickname.psmbrnnm : ""
+        })
+      }
+
+      let get_relationship_types =
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
+      get_relationship_types = get_relationship_types.replace("{{RELATION}}", "");
+
+      let relationships = await common.getAPI(
+        get_relationship_types,
+        {},
+        headers_i2go,
+        req.user.psmbruid,
+        "C",
+        true
+      ).catch((err) => {
+        console.log(
+          "Get Relationship Type Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return [];
+      });
+      let type_arr = [];
+      for (var j = 0; j < relationships.length; j++) {
+        type_arr.push({
+          id: relationships[j].self.id,
+          type: relationships[j].code,
+        });
+      }
+
+      let related_bp = bp_arr.map(bp => {
+        let matchedItem = type_arr.find(type => type.id === bp.relationship);
+        return matchedItem ? { ...bp, ...matchedItem } : bp;
+      });
+
+      let purchaser = related_bp.filter(item => item.type === "PURCH");
+      purchaser = purchaser.length > 0 ? purchaser[0] : "";
+      if (purchaser && !_.isEmpty(purchaser)) {
+        vehicle.purchaser_id = purchaser.bp_id;
+        vehicle.purchaser_name = purchaser.bp_name;
+      } else {
+        vehicle.purchaser_id = "";
+        vehicle.purchaser_name = "";
+      }
+
+      let maindriver = related_bp.filter(item => item.type === "MAINDRV");
+      maindriver = maindriver.length > 0 ? maindriver[0] : "";
+      if (maindriver && !_.isEmpty(maindriver)) {
+        vehicle.maindriver_id = maindriver.bp_id;
+        vehicle.maindriver_name = maindriver.nick_name; //maindriver.bp_name;
+      } else {
+        vehicle.maindriver_id = "";
+        vehicle.maindriver_name = "";
+      }
+
+      // Get Policy Holder
+      let holder_id = policy.holder.id;
+      if (holder_id && !_.isEmpty(holder_id)) {
+        // Get Policy Holder Information
+        let holder_url =
+          process.env.I2GO_BASE_URL +
+          "" +
+          i2goConfig.i2go_driver_detail_specific.url;
+        holder_url = holder_url.replace("{{partnerID}}", holder_id);
+
+        let holder = await common
+          .getAPI(holder_url, {}, headers_i2go, req.user.psmbruid, "C", true)
+          .catch((err) => {
+            console.log(
+              "Get Holder Error",
+              err && err.response
+                ? err.response.data
+                  ? err.response.data
+                  : err.response
+                : err
+            );
+            return "";
+          });
+        if (holder && !_.isEmpty(holder)) {
+          vehicle.holder_id = holder_id;
+          vehicle.holder_name = holder.fullName;
+        } else {
+          vehicle.holder_id = holder_id;
+          vehicle.holder_name = "";
+        }
+      } else {
+        vehicle.holder_id = holder_id;
+        vehicle.holder_name = "";
+      }
+
+      vehicle.id = vehicle_obj.self.id;
+      vehicle.createdAt = vehicle_obj.createdAt;
+
+      // vehicle.favourite = veh.psvehfav;
+      vehicle.color = veh.psvehclr;
+      vehicle.active = veh.psvehact;
+      vehicle.veh_style = veh.psvehbtp;
+
+      // Get Vehicle Image
+      let veh_img = await psvehpar.findOne({
+        where: {
+          psbdytyp: veh.psvehbtp,
+          psbdyclr: veh.psvehclr,
+        },
+        raw: true,
+      });
+      if (!veh_img) {
+        veh_img = await psvehpar.findOne({
+          where: {
+            psbdytyp: veh.psvehbtp,
+            psbdyclr: "BLK",
+          },
+          raw: true,
+        });
+      }
+      if (veh_img) {
+        vehicle.image = veh_img.psdocfnm;
+        vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });
+        vehicle.color_codes = veh_img.psclrcde.split(",");
+        vehicle.color = veh_img.psbdyclr;
+      } else vehicle.image = "";
+
+      // Get Vehicle Pricing Information
+      //if (policy.recurrenceScheme == "Monthly") {
+      let vehicle_pricing = await vehicle_common.get_quotation_pricing(headers_i2go, order_id);
+      if (policy.recurrenceScheme == 'Yearly') vehicle_pricing = vehicle_pricing.yearly;
+      else vehicle_pricing = vehicle_pricing.monthly;
+
+      if (vehicle_pricing && !_.isEmpty(vehicle_pricing)) {
+        let premium = await format_decimalToFixed(
+          vehicle_pricing.payable
+        );
+
+        vehicle.premium = premium;
+        vehicle.payment_mode = policy.recurrenceScheme;
+        if (policy.recurrenceScheme == 'Yearly') {
+          vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.totalPayable);
+          vehicle.payment_balance = "0.00";
+          vehicle.next_payment = "";
+        } else {
+          vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.firstMonth);
+
+          // Get Upcoming Payment
+          let upcoming_payment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upcoming_payment.url;
+          upcoming_payment_url = upcoming_payment_url.replace("{{user}}", member.psmbrpid);
+
+          let upcoming_payment = await common.getAPI(upcoming_payment_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
+            console.log(
+              "Get Upcoming Payment Error",
+              err && err.response
+                ? err.response.data
+                  ? err.response.data
+                  : err.response
+                : err
+            );
+            return "";
+          });
+          upcoming_payment = upcoming_payment.payments;
+          if (upcoming_payment && upcoming_payment.length > 0) {
+            upcoming_payment = upcoming_payment[0];
+            let remaining_term = parseInt(upcoming_payment.remaining_term);
+            let remaining_balance = parseFloat(upcoming_payment.amount) * parseInt(upcoming_payment.remaining_term);
+
+            vehicle.payment_balance = remaining_balance;
+            vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
+            vehicle.terms = _.padStart(12 - remaining_term, 2, '0') + "/12";
+          } else {
+            vehicle.payment_balance = "0.00";
+            vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
+            vehicle.terms = "01/12";
+          }
+        }
+      } else {
+        vehicle.premium = "0.00";
+        vehicle.third_party = "0.00";
+        vehicle.odft = "0.00";
+      }
+
+      // Get Referred Risk
+      if (quotation.status == 'Referral' && policy.referral.length > 0) {
+        vehicle.referred = true;
+        vehicle.referred_reason = policy.referral[0].reason;
+      } else {
+        vehicle.referred = false;
+        vehicle.referred_reason = "";
+      }
+
+      // Format Benefits
+      let gap = await getVehicle_field(
+        vehicle_obj.attributes,
+        "guaranteed_asset_protection"
+      );
+      let gap_coverage = await getVehicle_field(
+        vehicle_obj.attributes,
+        "gap_coverage"
+      );
+      let gap_sum_insured = await getVehicle_field(
+        vehicle_obj.attributes,
+        "original_vehicle_selling_price"
+      );
+      let windscreen = await getVehicle_field(vehicle_obj.attributes, "windscreen");
+      let windscreen_sum_insured = await getVehicle_field(
+        vehicle_obj.attributes,
+        "windscreen_sum_insured"
+      );
+      let llp = await getVehicle_field(vehicle_obj.attributes, "llp");
+      let special_perils = await getVehicle_field(
+        vehicle_obj.attributes,
+        "special_perils"
+      );
+      let ice = await getVehicle_field(
+        vehicle_obj.attributes,
+        "ice_bundled_benefits"
+      );
+      let motorist_personal_accident = await getVehicle_field(
+        vehicle_obj.attributes,
+        "motorist_personal_accident"
+      );
+      let rsa_unlimited = await getVehicle_field(
+        vehicle_obj.attributes,
+        "roadside_assistance_unlimited"
+      );
+      let srnc_commotion = await getVehicle_field(
+        vehicle_obj.attributes,
+        "strikes_riots_and_civil_commotion"
+      );
+      let sm_roadTax = await getVehicle_field(
+        vehicle_obj.attributes,
+        "road_tax_six_months"
+      );
+      let oy_roadTax = await getVehicle_field(
+        vehicle_obj.attributes,
+        "road_tax_one_year"
+      );
+
+      let policy_benefits = {};
+
+      if (ice) policy_benefits.ice_bundled_benefits = "PER SCHEDULE";
+      else policy_benefits.ice_bundled_benefits = "";
+      if (windscreen) policy_benefits.windscreen = await format_decimalToFixed(windscreen_sum_insured);
+      else policy_benefits.windscreen = "0.00";
+      if (special_perils) policy_benefits.special_perils = vehicle.sum_insured;
+      if (gap) policy_benefits.gap_sum_insured = await format_decimalToFixed(gap_sum_insured);
+      if (rsa_unlimited) policy_benefits.roadside_assistance_unlimited = "UNLIMITED";
+      if (motorist_personal_accident) policy_benefits.motorist_personal_accident = await format_decimalToFixed(20000);
+      if (llp) policy_benefits.llp = "UNLIMITED";
+      if (sm_roadTax || oy_roadTax) {
+        policy_benefits.road_tax = "Y";
+        policy_benefits.road_tax_month = sm_roadTax ? "6" : "12"
+      }
+
+
+      let benefits = {
+        guaranteed_asset_protection: gap == true ? "Y" : "N",
+        gap_coverage:
+          gap == true ? await format_decimalToFixed(gap_coverage) : "0.00",
+        gap_sum_insured:
+          gap == true ? await format_decimalToFixed(gap_sum_insured) : "0.00",
+        windscreen: windscreen == true ? "Y" : "N",
+        windscreen_sum_insured:
+          windscreen == true
+            ? await format_decimalToFixed(windscreen_sum_insured)
+            : "0.00",
+        llp: llp == true ? "Y" : "N",
+        special_perils: special_perils == true ? "Y" : "N",
+        ice_bundled_benefits: ice == true ? "Y" : "N",
+        motorist_personal_accident:
+          motorist_personal_accident == true ? "Y" : "N",
+        roadside_assistance_unlimited: rsa_unlimited == true ? "Y" : "N",
+        strikes_riots_and_civil_commotion: srnc_commotion == true ? "Y" : "N",
+        road_tax: sm_roadTax == true || oy_roadTax == true ? "Y" : "N",
+        road_tax_month:
+          sm_roadTax == true || oy_roadTax == true
+            ? oy_roadTax == true
+              ? "12"
+              : "6"
+            : "0",
+      };
+
+      vehicle.benefits = benefits;
+      vehicle.policy_benefits = policy_benefits;
+      vehicle.order_id = order_id;
+
+      if (quotation_start && !_.isEmpty(quotation_start)) {
+        vehicle.veh_from_date = quotation_start;
+        vehicle.veh_to_date = quotation_end;
+      } else {
+        vehicle.veh_from_date = vehicle.insured_date;
+        vehicle.veh_to_date = vehicle.expired_date;
+      }
+
+      // Check Claim Status
+      let claims = await claim_common.checkClaim(member.psmbruid, version_id, headers_i2go).catch(err => {
+        return false;
+      });
+
+      if (claims) vehicle.claims = claims && claims.claimStatusHistory ? claims.claimStatusHistory : [];
+      else vehicle.claims = [];
+
+      policies.push(vehicle);
+    } else continue;
+  }
+
+  return returnSuccess(200, { data: policies }, res);
+};
+
 exports.get_pricing = async (req, res) => {
   let order_id = req.query.order_id ? req.query.order_id : "";
 
@@ -1586,7 +2287,7 @@ exports.get_pricing = async (req, res) => {
   };
 
   let quotation_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
   quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
   let quotation = await common
     .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C")
@@ -1675,7 +2376,7 @@ exports.get_pricing = async (req, res) => {
 
     // Get Windscreen Recommended Sum Insured
     let get_windscreen_sum_insured_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_ws_sum_insured.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_ws_sum_insured.url;
     get_windscreen_sum_insured_url = get_windscreen_sum_insured_url.replace(
       "{{nvic}}",
       veh_nvic
@@ -1815,7 +2516,7 @@ exports.get_pricing = async (req, res) => {
   } else {
     // Get Pricing Information
     let price_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_quotation_price.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_quotation_price.url;
     price_url = price_url.replace("{{incompleteOrderID}}", order_id);
 
     let pricing = await common
@@ -1968,7 +2669,7 @@ exports.get_pricing = async (req, res) => {
 
       // Get Windscreen Recommended Sum Insured
       let get_windscreen_sum_insured_url =
-        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_ws_sum_insured.url;
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_ws_sum_insured.url;
       get_windscreen_sum_insured_url = get_windscreen_sum_insured_url.replace(
         "{{nvic}}",
         veh_nvic
@@ -2098,7 +2799,7 @@ exports.get_pricing = async (req, res) => {
 
       // Check GAP Eligibility
       let get_gap_url =
-        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_gap_eligibility.url;
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_gap_eligibility.url;
       let veh_year = await getVehicle_field(
         quotation.items[0].attributes,
         "year_of_manufacture",
@@ -2134,59 +2835,16 @@ exports.get_pricing = async (req, res) => {
 };
 
 exports.update_name = async (req, res) => {
-  let order_id = req.body.order_id ? req.body.order_id : "";
+  let vehicle_id = req.body.vehicle_id ? req.body.vehicle_id : "";
   let name = req.body.name ? req.body.name : "";
-  if (!order_id || _.isEmpty(order_id))
+  if (!vehicle_id || _.isEmpty(vehicle_id))
     return returnError(req, 500, "RECORDIDISREQUIRED", res);
-  // if (!name || _.isEmpty(name)) return returnError(req, 500, "NAMEISREQUIRED", res);
+  if (!name || _.isEmpty(name)) return returnError(req, 500, "NAMEISREQUIRED", res);
 
-  let member = await psmbrprf.findOne({
-    where: {
-      psmbruid: req.user.psmbruid,
-    },
-    raw: true,
-  });
-  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
-
-  const headers_i2go = {
-    "Content-Type": "application/json",
-    Authorization: "i2go-id " + member.psmbrptk,
-  };
-
-  // Get Quotation Information
-  let quotation_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
-  quotation_url = quotation_url.replace("{{incompleteOrderID}}", order_id);
-  let quotation = await common
-    .getAPI(quotation_url, {}, headers_i2go, req.user.psmbruid, "C")
-    .catch((err) => {
-      console.log(
-        "Get Quotation Error",
-        err && err.response
-          ? err.response.data
-            ? err.response.data
-            : err.response
-          : err
-      );
-      return "";
-    });
-  if (!quotation || _.isEmpty(quotation))
-    return returnError(req, 500, "NORECORDFOUND", res);
-  let vehicle_i2go = quotation.items[0];
-
-  if (!vehicle_i2go) {
-    console.log("i2go item Not Found");
-    return returnError(req, 500, "NORECORDFOUND", res);
-  }
-  let body = vehicle_i2go.attributes;
-
-  // Get LIMAU Vehicle
-  let vehicle_name = await getVehicle_field(body, "app_vehicle");
   let vehicle = await psmbrveh.findOne({
     where: {
-      psvehnme: vehicle_name,
-    },
-    raw: true,
+      psmbrvid: vehicle_id
+    }, raw: true
   });
   if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
 
@@ -2230,7 +2888,7 @@ exports.list_main_driver = async (req, res) => {
 
   // Get List of Related BPs
   let bps_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_list.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
   bps_url = bps_url.replace("{{versionID}}", version_id);
   bps_url = bps_url.replace("{{relationID}}", "");
 
@@ -2273,7 +2931,7 @@ exports.list_main_driver = async (req, res) => {
   }
 
   let get_relationship_types =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
   get_relationship_types = get_relationship_types.replace("{{RELATION}}", "");
 
   let relationships = await common.getAPI(
@@ -2361,7 +3019,7 @@ exports.add_main_driver = async (req, res) => {
 
   // Get Policy Information
   let policy_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
   policy_url = policy_url.replace("{{versionID}}", version_id);
   // policy_url = policy_url.replace("?expand=policy", "");
 
@@ -2381,7 +3039,7 @@ exports.add_main_driver = async (req, res) => {
   if (!policy) return returnError(req, 500, "NORECORDFOUND", res);
 
   // Get Vehicle Information  
-  let vehicle_url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+  let vehicle_url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
   vehicle_url = vehicle_url.replace('{{vehicle}}', policy.items[0].id);
   let vehicle = await common.getAPI(vehicle_url, {}, headers_i2go, req.user.psusrunm, 'C', true);
   if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
@@ -2447,7 +3105,7 @@ exports.add_main_driver = async (req, res) => {
 
     // Create BP
     let create_bp_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_regUser.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_regUser.url;
     let resp = await common
       .postAPI(create_bp_url, body, headers_i2go, req.user.psmbruid, "C")
       .catch((err) => {
@@ -2614,7 +3272,7 @@ exports.add_main_driver = async (req, res) => {
 
   await common
     .postAPI(
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
       body_relation,
       headers_i2go,
       req.user.psmbruid,
@@ -2727,7 +3385,7 @@ exports.change_main_driver = async (req, res) => {
 
   // Get Policy Information
   let policy_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
   policy_url = policy_url.replace("{{versionID}}", version_id);
   policy_url = policy_url.replace("?expand=policy", "");
 
@@ -2748,7 +3406,7 @@ exports.change_main_driver = async (req, res) => {
 
   // Get Main Driver Relation ID
   let get_maindriver_id =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
   get_maindriver_id = get_maindriver_id.replace("{{RELATION}}", "MAINDRV");
   let maindriver_id = await common
     .getAPI(get_maindriver_id, {}, headers_i2go, req.user.psmbruid, "C", true)
@@ -2791,7 +3449,7 @@ exports.change_main_driver = async (req, res) => {
     });
 
     // Get BP Information from I2Go
-    let get_bp_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_getUserById.url;
+    let get_bp_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_getUserById.url;
     get_bp_url = get_bp_url.replace("{{partnerID}}", partner_id);
     let bp = await common.getAPI(get_bp_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
       console.log("Get BP error", err && err.response ? err.response.data ? err.response.data : err.response : err);
@@ -2828,7 +3486,7 @@ exports.change_main_driver = async (req, res) => {
 
   await common
     .postAPI(
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_add.url,
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
       body_relation,
       headers_i2go,
       req.user.psmbruid,
@@ -2913,7 +3571,7 @@ exports.change_main_driver = async (req, res) => {
       return returnError(req, 500, "UNEXPECTEDERROR", res);
     })
 
-  // let change_driver_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_upd.url;
+  // let change_driver_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_upd.url;
   // change_driver_url = change_driver_url.replace("{{policyPartnerRelationID}}", id);
   // await common.postAPI(
   //   change_driver_url,
@@ -3071,7 +3729,7 @@ exports.create_endorsement = async (req, res) => {
 
   // Get Policy Version Information
   let policy_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
   policy_url = policy_url.replace("{{versionID}}", version_id);
   policy_url = policy_url.replace("?expand=policy", "?expand=policy,items");
 
@@ -3096,7 +3754,7 @@ exports.create_endorsement = async (req, res) => {
 
   // Check Existing Draft
   let get_draft_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_draft.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_draft.url;
   get_draft_url = get_draft_url.replace("{{policyID}}", policy_id);
   let existing_draft = await common
     .getAPI(get_draft_url, {}, headers_i2go, req.user.psmbruid, "C", true)
@@ -3115,7 +3773,7 @@ exports.create_endorsement = async (req, res) => {
     existing_draft = existing_draft[0];
     // Check Existing Draft Status
     let incomplete_url =
-      i2goConfig.i2go_base.url + i2goConfig.i2go_quotation_detail.url;
+      process.env.I2GO_BASE_URL + i2goConfig.i2go_quotation_detail.url;
     incomplete_url = incomplete_url.replace(
       "{{incompleteOrderID}}",
       existing_draft.incompleteOrder.id
@@ -3160,7 +3818,7 @@ exports.create_endorsement = async (req, res) => {
   if (type == "NCDI") {
     // Get i2go customer profile
     let get_bp_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_getUser.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_getUser.url;
     get_bp_url = get_bp_url.replace("{{partnerID}}", customer_id);
 
     let customer_i2go = await common
@@ -3194,7 +3852,7 @@ exports.create_endorsement = async (req, res) => {
 
     // Get NCD Information
     let get_ncd_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_ncd_information.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_ncd_information.url;
     let get_ncd_body = {
       ins_code: 450,
       ref_no: "ENQ01",
@@ -3244,7 +3902,7 @@ exports.create_endorsement = async (req, res) => {
 
       // Get NCD %
       let get_ncd_perc_url =
-        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_ncd_percentage.url;
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_ncd_percentage.url;
       get_ncd_perc_url = get_ncd_perc_url.replace(
         "{{key}}",
         ncd_information.curNcdLevel > 5 ? 5 : curNcdLevel
@@ -3359,7 +4017,7 @@ exports.create_endorsement = async (req, res) => {
 
       // Trigger Patch Vehicle
       let patch_vehicle_path =
-        i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
       patch_vehicle_path = patch_vehicle_path.replace(
         "{{vehicle}}",
         vehicle.self.id
@@ -3620,7 +4278,7 @@ exports.create_endorsement = async (req, res) => {
 
     // Trigger Patch Vehicle
     let patch_vehicle_path =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
     patch_vehicle_path = patch_vehicle_path.replace(
       "{{vehicle}}",
       vehicle.self.id
@@ -3757,7 +4415,7 @@ exports.create_endorsement = async (req, res) => {
 
     // Format Patch Vehicle Path
     let patch_vehicle_path =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
     patch_vehicle_path = patch_vehicle_path.replace(
       "{{vehicle}}",
       vehicle.self.id
@@ -3842,11 +4500,11 @@ exports.create_endorsement = async (req, res) => {
   let url = "";
   if (existing_draft && existing_draft.length > 0) {
     // Preview MTA Draft - If Exist
-    url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_preview_draft.url;
+    url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_preview_draft.url;
     url = url.replace("{{policyID}}", version_id);
   } else {
     // Create MTA Draft - If Not Exist
-    url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_create_draft.url;
+    url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_create_draft.url;
     url = url.replace("{{policyID}}", version_id);
   }
 
@@ -3889,7 +4547,7 @@ exports.list_policy = async (req, res) => {
   };
 
   let get_orders_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_vehicles.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_vehicles.url;
   get_orders_url = get_orders_url.replace("{{user}}", req.user.psmbrpid);
 
   let orders = await common
@@ -3951,7 +4609,7 @@ exports.list_policy = async (req, res) => {
 
       if (vehicle) {
         let policy_url =
-          i2goConfig.i2go_base.url +
+          process.env.I2GO_BASE_URL +
           "" +
           i2goConfig.i2go_policy_version_detail.url;
         policy_url = policy_url.replace("{{versionID}}", version_id);
@@ -4009,7 +4667,7 @@ exports.list_quotation = async (req, res) => {
   };
 
   let get_orders_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_vehicles.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_vehicles.url;
   get_orders_url = get_orders_url.replace("{{user}}", req.user.psmbrpid);
 
   let orders = await common
@@ -4071,7 +4729,7 @@ exports.list_quotation = async (req, res) => {
 
       if (vehicle && !order.item.isRemoved) {
         // Get Quotation Details
-        let get_quot_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+        let get_quot_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
         get_quot_url = get_quot_url.replace("{{incompleteOrderID}}", order_id);
         get_quot_url = get_quot_url.replace("/?expand=items,policy", "");
 
@@ -4123,7 +4781,7 @@ exports.list_covernotes = async (req, res) => {
   };
 
   let get_orders_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_get_vehicles.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_vehicles.url;
   get_orders_url = get_orders_url.replace("{{user}}", req.user.psmbrpid);
 
   let orders = await common
@@ -4193,7 +4851,7 @@ exports.list_covernotes = async (req, res) => {
 
       if (vehicle) {
         let policy_url =
-          i2goConfig.i2go_base.url +
+          process.env.I2GO_BASE_URL +
           "" +
           i2goConfig.i2go_policy_version_detail.url;
         policy_url = policy_url.replace("{{versionID}}", version_id);
@@ -4267,7 +4925,7 @@ exports.archive_vehicle = async (req, res) => {
     }
 
     // Trigger i2go to set isRemoved = true
-    let patch_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+    let patch_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
     patch_vehicle_url = patch_vehicle_url.replace("{{vehicle}}", vehicle.psmbrvid);
 
     await common.postAPI(patch_vehicle_url, { isRemoved: true }, headers_i2go, req.user.psmbruid, "C", "A").then(async () => {
@@ -4332,7 +4990,7 @@ exports.activate_covernote = async (req, res) => {
   };
 
   // Get Vehicle Information
-  let get_policy_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+  let get_policy_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
   get_policy_url = get_policy_url.replace("{{versionID}}", version_id);
   get_policy_url = get_policy_url.replace("?expand=policy", "");
 
@@ -4349,7 +5007,7 @@ exports.activate_covernote = async (req, res) => {
   });
   if (!policy || _.isEmpty(policy)) return returnError(req, 500, "POLICYNOTFOUND", res);
 
-  let get_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_detail.url;
+  let get_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_detail.url;
   get_vehicle_url = get_vehicle_url.replace("{{vehicle}}", policy.items[0].id);
 
   let vehicle = await common.getAPI(get_vehicle_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -4382,14 +5040,14 @@ exports.activate_covernote = async (req, res) => {
     activate_body.roadTaxedate = formatted_end;
   }
 
-  let activate_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_upd_veh_no.url;
+  let activate_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upd_veh_no.url;
 
   await common.postAPI(activate_url, activate_body, headers_i2go, req.user.psmbruid, "C").then(async (resp) => {
     // Update Vehicle
     // let vehicle_body = vehicle.attributes;
     // vehicle_body = await updVehicle_field(vehicle_body, "vehicle_registration_number", "Vehicle Registration Number", vehRegNo, vehRegNo);
 
-    // let update_vehicle_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_vehicle_upd.url;
+    // let update_vehicle_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
     // update_vehicle_url = update_vehicle_url.replace("{{vehicle}}", policy.items[0].id);
     // await common.postAPI(update_vehicle_url, vehicle_body, headers_i2go, req.user.psmbruid, "C", "A").catch(err => {
     //   console.log(
@@ -4430,7 +5088,7 @@ exports.update_setting = async (req, res) => {
   let auto_renewal = req.body.auto_renewal ? req.body.auto_renewal : "N";
 
   let policy_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
   policy_url = policy_url.replace("{{versionID}}", version_id);
 
   let policy = await common.getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -4447,7 +5105,7 @@ exports.update_setting = async (req, res) => {
   if (!policy || _.isEmpty(policy)) return returnError(req, 500, "POLICYNOTFOUND", res);
   else {
     // Get Quotation
-    let get_quotation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+    let get_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
     get_quotation_url = get_quotation_url.replace("", policy.incompleteOrder.id);
 
     let quotation = await common.getAPI(get_quotation_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -4464,7 +5122,7 @@ exports.update_setting = async (req, res) => {
     if (!quotation || _.isEmpty(quotation)) return returnError(req, 500, "QUOTATIONNOTFOUND", res);
 
     // Update Quotation Attributes
-    let patch_quotation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_incomplete_patch.url;
+    let patch_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_patch.url;
     patch_quotation_url = patch_quotation_url.replace("{{incompleteOrderID}}", quotation.self.id);
 
     let patch_quotation_body = {
@@ -4546,7 +5204,7 @@ exports.upload_attachment = async (req, res) => {
         filename = file.psdoconm + "(" + today_formatted + ")" + file.psdocext;
 
         const formData = new FormData();
-        let quotation_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_quotation_detail.url;
+        let quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
         quotation_url = quotation_url.replace("{{incompleteOrderID}}/?expand=items,policy", order_id);
         quotation_url = quotation_url + "/";
 
@@ -4555,7 +5213,7 @@ exports.upload_attachment = async (req, res) => {
         formData.append('title', file_title);
         formData.append('privateAttachment', fs.createReadStream(filePath), { filename: filename });
 
-        let create_attachment_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_attachment_add.url;
+        let create_attachment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_attachment_add.url;
         await common
           .postAPI(create_attachment_url, formData, headers_i2go, req.user.psmbruid, "C")
           .then(async (result) => {
@@ -4624,7 +5282,7 @@ exports.get_document = async (req, res) => {
     Authorization: "i2go-id " + member.psmbrptk,
   };
 
-  let get_attachment_url = i2goConfig.i2go_base.url + i2goConfig.i2go_attachment_list.url;
+  let get_attachment_url = process.env.I2GO_BASE_URL + i2goConfig.i2go_attachment_list.url;
   get_attachment_url = get_attachment_url.replace("{{policyVersionID}}", object_id);
 
   let attachments = await common.getAPI(get_attachment_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -4703,6 +5361,473 @@ exports.get_quotation_risk = async (req, res) => {
   return returnSuccess(200, { risk, reason, status: quotation.status, doc_required }, res);
 }
 
+exports.policy_cancellation = async (req, res) => {
+  let policy_id = req.body.policy_id ? req.body.policy_id : "";
+  if (!policy_id || _.isEmpty('' + policy_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+
+  let cancellation_date = req.body.cancellation_date ? req.body.cancellation_date : "";
+  let bank_id = req.body.bank_id ? req.body.bank_id : "";
+  let id_document = req.body.id_document ? req.body.id_document : "";
+  let statement_document = req.body.statement_document ? req.body.statement_document : "";
+  let signature_document = req.body.signature_document ? req.body.signature_document : "";
+
+  let errors = {};
+  let err_ind = false;
+
+  return returnSuccessMessage(req, 500, "METHODUNAVAILABLE", res);
+}
+
+exports.policy_detail = async (req, res) => {
+  let ids = req.query.ids ? req.query.ids : [];
+  if (ids.length < 1) return returnError(req, 500, "RECORIDISREQUIRED", res);
+
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
+
+  let policies = [];
+  for (var i = 0; i < ids.length; i++) {
+    let id = ids[i];
+
+    // Get Policy Details
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, id, true, true, true, req.user.psmbruid);
+
+    if (policy_information.vehicle) {
+      let vehicle = await vehicle_mapping(policy_information.vehicle.attributes);
+      if (member.psmbrfav == id) vehicle.favourite = "Y";
+      else vehicle.favourite = 'N';
+
+      vehicle.vehicle_id = policy_information.vehicle.self.id;
+      vehicle.version_id = id;
+      vehicle.model_description =
+        vehicle.veh_make_dsc + " " + vehicle.veh_model_dsc;
+      vehicle.vehicle_name = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "app_vehicle"
+      );
+      if (policy_information.order && !_.isEmpty(policy_information.order)) {
+        vehicle.auto_debit = await getVehicle_field(policy_information.order.attributes, "auto_debit");
+      } else vehicle.auto_debit = "N"
+
+      vehicle.sum_insured = await format_decimalToFixed(
+        await getVehicle_field(policy_information.vehicle.attributes, "sum_insured_adjusted")
+      );
+      vehicle.purpose_description = await getVehicle_display(
+        policy_information.vehicle.attributes,
+        "reason"
+      );
+      vehicle.usage_description = await getVehicle_display(
+        policy_information.vehicle.attributes,
+        "type_of_use"
+      );
+      vehicle.veh_seat = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "seat_capacity"
+      )
+      vehicle.veh_postcode = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "vehicle_used_location_postcode"
+      )
+      vehicle.veh_ncd = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "curr_ncd_level"
+      )
+      // Get Vehicle NCD Percentage
+      if (vehicle.veh_ncd > 0) {
+        let get_ncd_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_ncd_percentage.url;
+        get_ncd_url = get_ncd_url.replace("{{key}}", vehicle.veh_ncd && vehicle.veh_ncd > 5 ? 5 : vehicle.veh_ncd);
+        let ncd = await common.getAPI(get_ncd_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
+          return "";
+        });
+        if (ncd && ncd.length > 0 && !_.isEmpty(ncd)) vehicle.veh_ncd = ncd[0].value;
+        else vehicle.veh_ncd = 0;
+      } else vehicle.veh_ncd = 0;
+
+      vehicle.insured_date = policy_information.policy.startDate;
+      vehicle.expired_date = policy_information.policy.endDate;
+      vehicle.policy_number = policy_information.policy.number;
+      vehicle.status = policy_information.policy.status == 'Active' ? "C" : "I";
+      vehicle.status_desc = policy_information.policy.status;
+
+      // Get Vehicle Object
+      let veh = await psmbrveh.findOne({
+        where: {
+          psvehnme: vehicle.vehicle_name,
+        },
+        raw: true,
+      });
+      if (veh)
+        vehicle.nick_name = veh.psvehnnm
+          ? veh.psvehnnm
+          : vehicle.vehicle_name;
+      else {
+        vehicle.nick_name = vehicle.vehicle_name;
+        veh = {
+          psvehfav: "N",
+          psvehclr: "BLK",
+          psvehact: "Y",
+          psvehbtp: "SDN",
+        };
+      }
+
+      // Get List of Related BPs
+      let bps_url =
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
+      bps_url = bps_url.replace("{{versionID}}", id);
+      bps_url = bps_url.replace("{{relationID}}", "");
+
+      let bps = await common.getAPI(
+        bps_url,
+        {},
+        headers_i2go,
+        req.user.psmbruid,
+        "C",
+        true
+      ).catch((err) => {
+        console.log(
+          "Get BPs Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return [];
+      });
+
+      let bp_arr = [];
+      for (var i = 0; i < bps.length; i++) {
+        let nickname = await psmbrdnm.findOne({
+          where: {
+            psmbruid: req.user.psmbruid,
+            psmdruid: bps[i].linkedBusinessPartner.self.id
+          }, raw: true
+        })
+
+        bp_arr.push({
+          bp_id: bps[i].linkedBusinessPartner.self.id,
+          bp_name: bps[i].linkedBusinessPartner.fullName,
+          relationship: bps[i].relationshipType.id,
+          nick_name: nickname ? nickname.psmbrnnm : ""
+        })
+      }
+
+      let get_relationship_types =
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
+      get_relationship_types = get_relationship_types.replace("{{RELATION}}", "");
+
+      let relationships = await common.getAPI(
+        get_relationship_types,
+        {},
+        headers_i2go,
+        req.user.psmbruid,
+        "C",
+        true
+      ).catch((err) => {
+        console.log(
+          "Get Relationship Type Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return [];
+      });
+      let type_arr = [];
+      for (var i = 0; i < relationships.length; i++) {
+        type_arr.push({
+          id: relationships[i].self.id,
+          type: relationships[i].code,
+        });
+      }
+
+      let related_bp = bp_arr.map(bp => {
+        let matchedItem = type_arr.find(type => type.id === bp.relationship);
+        return matchedItem ? { ...bp, ...matchedItem } : bp;
+      });
+
+      let purchaser = related_bp.filter(item => item.type === "PURCH");
+      purchaser = purchaser.length > 0 ? purchaser[0] : "";
+      if (purchaser && !_.isEmpty(purchaser)) {
+        vehicle.purchaser_id = purchaser.bp_id;
+        vehicle.purchaser_name = purchaser.bp_name;
+      } else {
+        vehicle.purchaser_id = "";
+        vehicle.purchaser_name = "";
+      }
+
+      let maindriver = related_bp.filter(item => item.type === "MAINDRV");
+      maindriver = maindriver.length > 0 ? maindriver[0] : "";
+      if (maindriver && !_.isEmpty(maindriver)) {
+        vehicle.maindriver_id = maindriver.bp_id;
+        vehicle.maindriver_name = maindriver.nick_name; //maindriver.bp_name;
+      } else {
+        vehicle.maindriver_id = "";
+        vehicle.maindriver_name = "";
+      }
+
+      // Get Policy Holder
+      let holder_id = policy_information.policy.holder.id;
+      if (holder_id && !_.isEmpty(holder_id)) {
+        // Get Policy Holder Information
+        let holder_url =
+          process.env.I2GO_BASE_URL +
+          "" +
+          i2goConfig.i2go_driver_detail_specific.url;
+        holder_url = holder_url.replace("{{partnerID}}", holder_id);
+
+        let holder = await common
+          .getAPI(holder_url, {}, headers_i2go, req.user.psmbruid, "C", true)
+          .catch((err) => {
+            console.log(
+              "Get Holder Error",
+              err && err.response
+                ? err.response.data
+                  ? err.response.data
+                  : err.response
+                : err
+            );
+            return "";
+          });
+        if (holder && !_.isEmpty(holder)) {
+          vehicle.holder_id = holder_id;
+          vehicle.holder_name = holder.fullName;
+        } else {
+          vehicle.holder_id = holder_id;
+          vehicle.holder_name = "";
+        }
+      } else {
+        vehicle.holder_id = holder_id;
+        vehicle.holder_name = "";
+      }
+
+      vehicle.id = policy_information.vehicle.self.id;
+      vehicle.createdAt = policy_information.vehicle.createdAt;
+
+      // vehicle.favourite = veh.psvehfav;
+      vehicle.color = veh.psvehclr;
+      vehicle.active = veh.psvehact;
+      vehicle.veh_style = veh.psvehbtp;
+
+      // Get Vehicle Image
+      let veh_img = await psvehpar.findOne({
+        where: {
+          psbdytyp: veh.psvehbtp,
+          psbdyclr: veh.psvehclr,
+        },
+        raw: true,
+      });
+      if (!veh_img) {
+        veh_img = await psvehpar.findOne({
+          where: {
+            psbdytyp: veh.psvehbtp,
+            psbdyclr: "BLK",
+          },
+          raw: true,
+        });
+      }
+      if (veh_img) {
+        vehicle.image = veh_img.psdocfnm;
+        vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });
+        vehicle.color_codes = veh_img.psclrcde.split(",");
+        vehicle.color = veh_img.psbdyclr;
+      } else vehicle.image = "";
+
+      // Get Vehicle Pricing Information
+      //if (policy.recurrenceScheme == "Monthly") {
+      let vehicle_pricing = await vehicle_common.get_quotation_pricing(headers_i2go, policy_information.order.self.id);
+      if (policy.recurrenceScheme == 'Yearly') vehicle_pricing = vehicle_pricing.yearly;
+      else vehicle_pricing = vehicle_pricing.monthly;
+
+      if (vehicle_pricing && !_.isEmpty(vehicle_pricing)) {
+        let premium = await format_decimalToFixed(
+          vehicle_pricing.payable
+        );
+
+        vehicle.premium = premium;
+        vehicle.payment_mode = policy.recurrenceScheme;
+        if (policy.recurrenceScheme == 'Yearly') {
+          vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.totalPayable);
+          vehicle.payment_balance = "0.00";
+          vehicle.next_payment = "";
+        } else {
+          vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.firstMonth);
+
+          // Get Upcoming Payment
+          let upcoming_payment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upcoming_payment.url;
+          upcoming_payment_url = upcoming_payment_url.replace("{{user}}", member.psmbrpid);
+
+          let upcoming_payment = await common.getAPI(upcoming_payment_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
+            console.log(
+              "Get Upcoming Payment Error",
+              err && err.response
+                ? err.response.data
+                  ? err.response.data
+                  : err.response
+                : err
+            );
+            return "";
+          });
+          upcoming_payment = upcoming_payment.payments;
+          if (upcoming_payment && upcoming_payment.length > 0) {
+            upcoming_payment = upcoming_payment[0];
+            let remaining_term = parseInt(upcoming_payment.remaining_term);
+            let remaining_balance = parseFloat(upcoming_payment.amount) * parseInt(upcoming_payment.remaining_term);
+
+            vehicle.payment_balance = remaining_balance;
+            vehicle.next_payment = new Date();
+            vehicle.terms = _.padStart(12 - remaining_term, 2, '0') + "/12";
+          } else {
+            vehicle.payment_balance = "0.00";
+            vehicle.next_payment = new Date();
+            vehicle.terms = "01/12";
+          }
+        }
+      } else {
+        vehicle.premium = "0.00";
+        vehicle.third_party = "0.00";
+        vehicle.odft = "0.00";
+      }
+
+      // Get Referred Risk
+      if (policy_information.order.status == 'Referral' && policy_information.policy.referral.length > 0) {
+        vehicle.referred = true;
+        vehicle.referred_reason = policy_information.policy.referral[0].reason;
+      } else {
+        vehicle.referred = false;
+        vehicle.referred_reason = "";
+      }
+
+      // Format Benefits
+      let gap = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "guaranteed_asset_protection"
+      );
+      let gap_coverage = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "gap_coverage"
+      );
+      let gap_sum_insured = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "original_vehicle_selling_price"
+      );
+      let windscreen = await getVehicle_field(policy_information.vehicle.attributes, "windscreen");
+      let windscreen_sum_insured = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "windscreen_sum_insured"
+      );
+      let llp = await getVehicle_field(policy_information.vehicle.attributes, "llp");
+      let special_perils = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "special_perils"
+      );
+      let ice = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "ice_bundled_benefits"
+      );
+      let motorist_personal_accident = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "motorist_personal_accident"
+      );
+      let rsa_unlimited = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "roadside_assistance_unlimited"
+      );
+      let srnc_commotion = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "strikes_riots_and_civil_commotion"
+      );
+      let sm_roadTax = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "road_tax_six_months"
+      );
+      let oy_roadTax = await getVehicle_field(
+        policy_information.vehicle.attributes,
+        "road_tax_one_year"
+      );
+
+      let policy_benefits = {};
+
+      if (ice) policy_benefits.ice_bundled_benefits = "PER SCHEDULE";
+      else policy_benefits.ice_bundled_benefits = "";
+      if (windscreen) policy_benefits.windscreen = await format_decimalToFixed(windscreen_sum_insured);
+      else policy_benefits.windscreen = "0.00";
+      if (special_perils) policy_benefits.special_perils = vehicle.sum_insured;
+      if (gap) policy_benefits.gap_sum_insured = await format_decimalToFixed(gap_sum_insured);
+      if (rsa_unlimited) policy_benefits.roadside_assistance_unlimited = "UNLIMITED";
+      if (motorist_personal_accident) policy_benefits.motorist_personal_accident = await format_decimalToFixed(20000);
+      if (llp) policy_benefits.llp = "UNLIMITED";
+      if (sm_roadTax || oy_roadTax) {
+        policy_benefits.road_tax = "Y";
+        policy_benefits.road_tax_month = sm_roadTax ? "6" : "12"
+      }
+
+
+      let benefits = {
+        guaranteed_asset_protection: gap == true ? "Y" : "N",
+        gap_coverage:
+          gap == true ? await format_decimalToFixed(gap_coverage) : "0.00",
+        gap_sum_insured:
+          gap == true ? await format_decimalToFixed(gap_sum_insured) : "0.00",
+        windscreen: windscreen == true ? "Y" : "N",
+        windscreen_sum_insured:
+          windscreen == true
+            ? await format_decimalToFixed(windscreen_sum_insured)
+            : "0.00",
+        llp: llp == true ? "Y" : "N",
+        special_perils: special_perils == true ? "Y" : "N",
+        ice_bundled_benefits: ice == true ? "Y" : "N",
+        motorist_personal_accident:
+          motorist_personal_accident == true ? "Y" : "N",
+        roadside_assistance_unlimited: rsa_unlimited == true ? "Y" : "N",
+        strikes_riots_and_civil_commotion: srnc_commotion == true ? "Y" : "N",
+        road_tax: sm_roadTax == true || oy_roadTax == true ? "Y" : "N",
+        road_tax_month:
+          sm_roadTax == true || oy_roadTax == true
+            ? oy_roadTax == true
+              ? "12"
+              : "6"
+            : "0",
+      };
+
+      vehicle.benefits = benefits;
+      vehicle.policy_benefits = policy_benefits;
+
+      vehicle.order_id = policy_information.order.self.id;
+
+      if (quotation_start && !_.isEmpty(quotation_start)) {
+        vehicle.veh_from_date = quotation_start;
+        vehicle.veh_to_date = quotation_end;
+      } else {
+        vehicle.veh_from_date = vehicle.insured_date;
+        vehicle.veh_to_date = vehicle.expired_date;
+      }
+
+      // Check Claim Status
+      let claims = await claim_common.checkClaim(member.psmbruid, version_id, headers_i2go).catch(err => {
+        return false;
+      });
+
+      if (claims) vehicle.claims = claims && claims.claimStatusHistory ? claims.claimStatusHistory : [];
+      else vehicle.claims = [];
+
+      policies.push(vehicle);
+    }
+  }
+
+  return returnSuccess(200, policies, res);
+}
+
 async function vehicle_mapping(veh_attr) {
   return new Promise((resolve, reject) => {
     try {
@@ -4771,7 +5896,7 @@ async function get_quoted_amount(incomplete_order, headers_i2go, caller) {
   return new Promise(async (resolve, reject) => {
     // Get Incomplete Order
     let incomplete_url =
-      i2goConfig.i2go_base.url + i2goConfig.i2go_quotation_detail.url;
+      process.env.I2GO_BASE_URL + i2goConfig.i2go_quotation_detail.url;
     incomplete_url = incomplete_url.replace(
       "{{incompleteOrderID}}",
       incomplete_order
@@ -4796,7 +5921,7 @@ async function additional_perils(headers_i2go, caller, gapInd, allInd) {
   return new Promise(async (resolve, reject) => {
     let additional_perils = await common
       .getAPI(
-        i2goConfig.i2go_base.url + i2goConfig.i2go_choice_addPerils.url,
+        process.env.I2GO_BASE_URL + i2goConfig.i2go_choice_addPerils.url,
         {},
         headers_i2go,
         caller,
@@ -5055,7 +6180,7 @@ async function check_peril_exist(perils, item, extra) {
 async function get_main_driver(version_id, headers_i2go, member_id) {
   return new Promise(async (resolve, reject) => {
     // Get Main Driver Type UID
-    let main_type_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_choice_relations.url;
+    let main_type_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
     main_type_url = main_type_url.replace("{{RELATION}}", "MAINDRV");
 
     let main_type_id = await common.getAPI(main_type_url, {}, headers_i2go, member_id, "C", true);
@@ -5064,7 +6189,7 @@ async function get_main_driver(version_id, headers_i2go, member_id) {
 
     if (main_type_id && !_.isEmpty(main_type_id)) {
       // Get Drivers
-      let get_drivers_url = i2goConfig.i2go_base.url + "" + i2goConfig.i2go_driver_list.url;
+      let get_drivers_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
       get_drivers_url = get_drivers_url.replace("{{versionID}}", version_id);
       get_drivers_url = get_drivers_url.replace("{{relationID}}", main_type_id);
       let drivers = await common.getAPI(get_drivers_url, {}, headers_i2go, member_id, "C", true);

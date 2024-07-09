@@ -89,7 +89,7 @@ router.post("/update_additional", authenticateRoute, psmbrveh.update_additional)
 // @route   POST api/psmbrveh/gen_quotation
 // @desc    Generate Quotation based on Vehicle
 // @access  Private
-router.post("/gen_quotation", authenticateRoute, psmbrveh.create_order);
+router.post("/create_order", authenticateRoute, psmbrveh.create_order);
 
 // @route   POST api/psmbrveh/update_quotation
 // @desc    Update Vehicle Quotation

@@ -11,10 +11,20 @@ const vehicle = require("../controllers/vehicle-controller");
 // @access  Private
 router.get("/list_vehicles", authenticateRoute, vehicle.list_vehicles);
 
+// @route   GET api/vehicle/list_vehicles_new
+// @desc    List Vehicles
+// @access  Private
+router.get("/list_vehicles_new", authenticateRoute, vehicle.list_vehicles_new);
+
 // @route   GET api/vehicle/view_vehicle
 // @desc    View Vehicle
 // @access  Private
 router.get("/view_vehicle", authenticateRoute, vehicle.view_vehicle);
+
+// @route   GET api/vehicle/view_vehicle_new
+// @desc    View Vehicle
+// @access  Private
+router.get("/view_vehicle_new", authenticateRoute, vehicle.view_vehicle_new);
 
 // @route   POST api/vehicle/update_vehicle
 // @desc    Update Vehicle
@@ -105,5 +115,15 @@ router.get("/list_document", authenticateRoute, vehicle.get_document);
 // @desc    Get Quotation's Risk
 // @access  Private
 router.get("/get_quotation_risk", authenticateRoute, vehicle.get_quotation_risk);
+
+// @route   POST api/vehicle/policy_cancellation
+// @desc    MTA Cancellation
+// @access  Private
+router.post("/policy_cancellation", authenticateRoute, vehicle.policy_cancellation);
+
+// @route   GET api/vehicle/policy_detail
+// @desc    Get Policy Detail
+// @access  Private
+router.get("/policy_detail", authenticateRoute, vehicle.policy_detail);
 
 module.exports = router;

@@ -47,7 +47,7 @@ exports.get_claim_list_status = async (req, res) => {
   };
 
   let get_claim_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_claim.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim.url;
   get_claim_url = get_claim_url.replace("{{claimnumber}}", claimNumber);
 
   let claimInfo = await common
@@ -141,7 +141,7 @@ exports.list_rsa = async (req, res) => {
 //     };
 
 //     let get_policy_version_url =
-//       i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+//       process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
 //     get_policy_version_url = get_policy_version_url.replace("{{versionID}}", policyVersionId);
 
 //     let policyVersion = await common
@@ -196,7 +196,7 @@ exports.list_rsa = async (req, res) => {
 //     };
 
 //     let get_policy_url =
-//       i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_detail.url;
+//       process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
 //     get_policy_url = get_policy_url.replace("{{policyID}}", policyId);
 
 //     let policy = await common
@@ -222,7 +222,7 @@ exports.list_rsa = async (req, res) => {
 //       }
 
 //       let get_policy_version_url =
-//         i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+//         process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
 //       get_policy_version_url = get_policy_version_url.replace("{{versionID}}", polVerId);
 
 //       let policyVersion = await common
@@ -294,7 +294,7 @@ exports.check_claim_eligibility = async (req, res) => {
   };
 
   let check_eligibility_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_check_eligibility.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_check_eligibility.url;
 
   let body = {
     vehicleNumber: req.body.veh_no,
@@ -350,7 +350,7 @@ exports.create_claim = async (req, res) => {
   };
 
   let create_claim_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_create_claim.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_create_claim.url;
 
   //Get Uploaded video or photo
   let docInfo = await psdocmas.findOne({
@@ -438,7 +438,7 @@ exports.check_incident_type = async (req, res) => {
   };
 
   let get_claim_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_claim.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim.url;
   get_claim_url = get_claim_url.replace("{{claimnumber}}", claimNumber);
 
   let claimInfo = await common
@@ -474,7 +474,7 @@ exports.check_incident_type = async (req, res) => {
     //Get Vehicle Make
     let version_id = claimInfoObj.policyVersion.id;
     let policy_url =
-      i2goConfig.i2go_base.url + "" + i2goConfig.i2go_policy_version_detail.url;
+      process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
     policy_url = policy_url.replace("{{versionID}}", version_id);
 
     let policy = await common
@@ -493,7 +493,7 @@ exports.check_incident_type = async (req, res) => {
     if (!policy) return returnError(req, 500, "NORECORDFOUND", res);
 
     // Get Item Information
-    let url = i2goConfig.i2go_base.url + i2goConfig.i2go_vehicle_detail.url;
+    let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
     url = url.replace("{{vehicle}}", policy.items[0].id);
     let vehicle = await common
       .getAPI(url, {}, headers_i2go, req.user.psusrunm, "C", true)

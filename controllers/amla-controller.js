@@ -45,7 +45,7 @@ exports.updateRisk = async (req, res) => {
   };
 
   let update_risk_url =
-    i2goConfig.i2go_base.url + "" + i2goConfig.i2go_update_risk.url;
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_update_risk.url;
 
   let body = {
     partner: req.body.partner,
