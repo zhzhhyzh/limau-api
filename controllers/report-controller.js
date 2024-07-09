@@ -1432,10 +1432,17 @@ exports.generateRewardReport = async (req, res) => {
             [Op.and]: [{ [Op.gte]: from }, { [Op.lte]: to }],
           };
         }
+
+        let tranCodeArr = [];
+        let tranCodes = await pstrnscd.findAll({where:{pstrntyp:"ADJ"},raw:true})
+        for(let i = 0;i<tranCodes.length;i++){
+          tranCodeArr.push(tranCodes[i].pstrnscd)
+        }
+
         let transactions = await psrwdtrx.findAll({
           where: {
             psrwaccn: account.psrwaccn,
-            pstrxtcd: ["13", "14", "52"],
+            pstrxtcd: tranCodeArr,
             ...option,
           },
           raw: true,
