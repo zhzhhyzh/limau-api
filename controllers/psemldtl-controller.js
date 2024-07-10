@@ -517,17 +517,15 @@ exports.generateReport = async (req, res) => {
   else if (type == "Y") date = year;
   else if (type == "R")
     date =
-      yy_start +
-      "/" +
-      _.padStart(mm_start, "2", "0") +
-      "/" +
+      
+      
+      
       _.padStart(dd_start, "2", "0") +
-      " - " +
-      yy_end +
-      "/" +
-      _.padStart(mm_end, "2", "0") +
-      "/" +
-      _.padStart(dd_end, "2", "0");
+     "/" + _.padStart(mm_start,"2","0")+yy_start+
+      " - " + 
+      
+    
+      _.padStart(dd_end, "2", "0") +"/"+ _.padStart(mm_end,"2","0")+yy_end;
 
   // let fontSize = 10
   // if(req.body.fontSize&&req.body.fontSize!==""&&!isNaN(parseInt(req.body.fontSize))){
