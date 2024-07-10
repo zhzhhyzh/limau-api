@@ -526,7 +526,10 @@ exports.generateReport = async (req, res) => {
       
     
       _.padStart(dd_end, "2", "0") +"/"+ _.padStart(mm_end,"2","0")+yy_end;
-
+date += "\nStatus: "
+if(req.body.psemlsts==="Y") date+="Subscribed" 
+else if(req.body.psemlsts==="N") date+="Unsubscribed" 
+else date+="All"
   // let fontSize = 10
   // if(req.body.fontSize&&req.body.fontSize!==""&&!isNaN(parseInt(req.body.fontSize))){
   //     fontSize = parseInt(req.body.fontSize)
