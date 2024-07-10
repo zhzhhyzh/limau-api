@@ -270,6 +270,9 @@ function path_mapping(type) {
       case "9":
         path = constant.contentDocumentPath;
         break;
+      case "10":
+        path = constant.reportPath;
+        break;
       default: break;
     }
 

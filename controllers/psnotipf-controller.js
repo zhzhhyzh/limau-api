@@ -751,7 +751,6 @@ exports.maintain = async (req, res) => {
                 if (req.body.psnotchn == "PSH") path = genConfig.notificationImagePath;
                 else path = genConfig.emailAttachmentPath;
 
-                console.log("to_add>>>", to_add);
                 for (var i = 0; i < to_add.length; i++) {
                     let obj = to_add[i];
                     //let temp_path = path + obj;
@@ -943,6 +942,35 @@ exports.send = async (req, res) => {
                         });
                     } else {
                         // Find S3
+                        let path = "";
+                        if (req.body.channel == "PSH") path = genConfig.notificationImagePath;
+                        else path = genConfig.emailAttachmentPath;
+
+                        await common
+                            .writeImage(
+                                genConfig.documentTempPath,
+                                path,
+                                att,
+                                // req.body.psdoconm,
+                                req.user.psusrunm,
+                                req.body.channel == "PSH" ? "3" : "4"
+                            ).then(async () => {
+                                let doc = await common.retrieveFile(att).catch(err => {
+                                    console.log("File Retrieval Error", err);
+                                });
+
+                                if (doc) {
+                                    att_option.push({
+                                        filename: doc.name,
+                                        sysname: doc.sysname,
+                                        path: doc.path
+                                    });
+                                    scheduleAtt.push(doc.sysname);
+                                }
+                            })
+                            .catch(async (err) => {
+                                console.log(err);
+                            });
                     }
                 }
                 if (req.body.attachment.length > 0 && att_option.length < 1)
@@ -956,12 +984,12 @@ exports.send = async (req, res) => {
                     });
                 }
 
-                if (strangers.length > 0) {
-                    let toSend = await common.formatEmailRecvContent(strangers, template, req.body.metadata);
-                    await common.bulkSendEmail(toSend, "ADH", "SYS", channel.pschncde, template.psnotcde, "", req.body.channel, template.psnotcat).catch(err => {
-                        console.log("Send Email Error: ", err);
-                    });
-                }
+                // if (strangers.length > 0) {
+                //     let toSend = await common.formatEmailRecvContent(strangers, template, req.body.metadata);
+                //     await common.bulkSendEmail(toSend, "ADH", "SYS", channel.pschncde, template.psnotcde, "", req.body.channel, template.psnotcat).catch(err => {
+                //         console.log("Send Email Error: ", err);
+                //     });
+                // }
                 return returnSuccessMessage(req, 200, "EMAILSENT", res);
             } else if (req.body.channel == 'PSH') {
                 if (members.length < 1) return returnSuccessMessage(req, 200, "NOTIFICATIONSENT", res);
@@ -2242,7 +2270,7 @@ exports.list_history_recipients = async (req, res) => {
                         email: obj
                     });
                 }
-                
+
             }
         }
 

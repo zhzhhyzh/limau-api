@@ -1763,15 +1763,7 @@ async function md_maintenance(policy_uid, maindriver_uid) {
   });
 }
 
-async function generate_profiling(
-  member_id,
-  policy_number,
-  payment_scheme,
-  policy_effective,
-  transaction_ref,
-  premium_amount,
-  premium_paid
-) {
+async function generate_profiling(member_id, policy, payment_scheme, transaction_ref, premium_amount, premium_paid) {
   return new Promise(async (resolve, reject) => {
     let member = await psrwdmbr.findOne({
       where: {
@@ -1784,13 +1776,6 @@ async function generate_profiling(
       console.log("Reward Member Not Found");
       return reject("NORECORDFOUND");
     }
-
-    let policy = await psrwdpol.findOne({
-      where: {
-        psrwpnum: policy_number,
-      },
-      raw: true,
-    });
 
     if (!policy) {
       console.log("Policy Not Found");
@@ -1805,7 +1790,7 @@ async function generate_profiling(
     });
 
     // Check Duplicate
-    policy_effective = new Date(policy_effective);
+    let policy_effective = new Date(policy.psrwpefd);
     policy_effective.setHours(0, 0, 0, 0);
 
     let profiling = await psrwdpfl.findAll({
