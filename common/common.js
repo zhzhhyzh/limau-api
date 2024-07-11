@@ -1083,9 +1083,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
           .catch(async (err) => {
             if (ref)
               await writeResponseLog(ref, url, "",
-                response.Status,
-                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
-                response.Errors ? response.Errors : "",
+                err.response && err.response.Status ? err.response.Status : "500",
+                err.response && err.response.Errors && err.response.Errors.length > 0
+                  ? "APIERROR"
+                  : "",
+                err.response && err.response.Result
+                  ? JSON.stringify(err.response.Result)
+                  : err.response && err.response.data
+                    ? JSON.stringify(err.response.data)
+                    : "",
                 "C", caller, callerType, header, "PUT"
               );
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Put :" + url);
@@ -1126,9 +1132,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
           .catch(async (err) => {
             if (ref) {
               await writeResponseLog(ref, url, "",
-                response.Status,
-                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
-                response.Errors ? response.Errors : "",
+                err.response && err.response.Status ? err.response.Status : "500",
+                err.response && err.response.Errors && err.response.Errors.length > 0
+                  ? "APIERROR"
+                  : "",
+                err.response && err.response.Result
+                  ? JSON.stringify(err.response.Result)
+                  : err.response && err.response.data
+                    ? JSON.stringify(err.response.data)
+                    : "",
                 "C", caller, callerType, header, "PUT"
               );
             }
@@ -1171,9 +1183,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
           .catch(async (err) => {
             if (ref) {
               await writeResponseLog(ref, url, "",
-                response.Status,
-                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
-                response.Errors ? response.Errors : "",
+                err.response && err.response.Status ? err.response.Status : "500",
+                err.response && err.response.Errors && err.response.Errors.length > 0
+                  ? "APIERROR"
+                  : "",
+                err.response && err.response.Result
+                  ? JSON.stringify(err.response.Result)
+                  : err.response && err.response.data
+                    ? JSON.stringify(err.response.data)
+                    : "",
                 "C", caller, callerType, header, "PUT"
               );
             }
@@ -1218,9 +1236,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
         .catch(async (err) => {
           if (ref) {
             await writeResponseLog(ref, url, "",
-              response.Status,
-              response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
-              response.Errors ? response.Errors : "",
+              err.response && err.response.Status ? err.response.Status : "500",
+              err.response && err.response.Errors && err.response.Errors.length > 0
+                ? "APIERROR"
+                : "",
+              err.response && err.response.Result
+                ? JSON.stringify(err.response.Result)
+                : err.response && err.response.data
+                  ? JSON.stringify(err.response.data)
+                  : "",
               "C", caller, callerType, header, "PUT"
             );
           }
@@ -4207,6 +4231,22 @@ async function filterByNotificationPermission(toSend, notCat) {
   });
 }
 
+function compareDate(date1, date2, include_time) {
+  return new Promise((resolve, reject) => {
+    let d1 = new Date(date1.getFullYear(), date1.getMonth(), date1.getDate());
+    let d2 = new Date(date2.getFullYear(), date2.getMonth(), date2.getDate());
+
+    if (include_time) {
+      d1 = new Date(date1);
+      d2 = new Date(date2);
+    }
+
+    if (d1.getTime() == d2.getTime()) return resolve(0) // Equal
+    else if (d1.getTime() > d2.getTime()) return resolve(1) // Greater
+    else return resolve(-1) // Lesser
+  })
+}
+
 module.exports = {
   retrieveGenCodes,
   retrieveSpecificGenCodes,
@@ -4275,5 +4315,6 @@ module.exports = {
   csvParse,
   getTemplateInformation,
   filterByNotificationPermission,
-  writeResponseLog
+  writeResponseLog,
+  compareDate
 };

@@ -138,10 +138,20 @@ async function processDailyReport() {
 
                         for (var j = 0; j < rows.length; j++) {
                             let obj = rows[j];
+
+                            // Format Date
+                            let date = obj.Date;
+                            date = date.split("/");
+                            let dateDD = parseInt(date[0], 10);
+                            let dateMM = parseInt(date[1], 10) - 1;
+                            let dateYYYY = parseInt(date[2], 10);
+                            date = new Date(dateYYYY, dateMM, dateDD);
+                            date.setHours(0, 0, 0, 0);
+
                             await tmscrsum.create({
                                 psmbrpid: obj.ClientId,
                                 psmbrdid: obj.DeviceToken,
-                                psscrdat: new Date(obj.Date),
+                                psscrdat: date,
                                 psscrsca: parseFloat(obj.ScoreAcceleration),
                                 psscrscb: parseFloat(obj.ScoreBraking),
                                 psscrscs: parseFloat(obj.ScoreSpeeding),
