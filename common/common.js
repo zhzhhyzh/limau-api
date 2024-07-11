@@ -1082,11 +1082,7 @@ async function postAPI(url, body, header, caller, callerType, method) {
           })
           .catch(async (err) => {
             if (ref)
-              await writeResponseLog(ref, url, response.Result
-                ? JSON.stringify(response.Result)
-                : response.data
-                  ? JSON.stringify(response.data)
-                  : "",
+              await writeResponseLog(ref, url, "",
                 response.Status,
                 response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
                 response.Errors ? response.Errors : "",
@@ -1128,21 +1124,14 @@ async function postAPI(url, body, header, caller, callerType, method) {
             return resolve(response);
           })
           .catch(async (err) => {
-            if (ref)
-              await updateLog(
-                err.response.Status,
-                ref,
-                err.response.Result
-                  ? JSON.stringify(err.response.Result)
-                  : err.response.data
-                    ? JSON.stringify(err.response.data)
-                    : "",
-                err.response.Errors && err.response.Errors.length > 0
-                  ? "APIERROR"
-                  : "",
-                err.response.Errors ? err.response.Errors : "",
-                "C"
+            if (ref) {
+              await writeResponseLog(ref, url, "",
+                response.Status,
+                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
+                response.Errors ? response.Errors : "",
+                "C", caller, callerType, header, "PUT"
               );
+            }
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Patch :" + url);
             return reject(err);
           });
@@ -1180,6 +1169,15 @@ async function postAPI(url, body, header, caller, callerType, method) {
             return resolve(true);
           })
           .catch(async (err) => {
+            if (ref) {
+              await writeResponseLog(ref, url, "",
+                response.Status,
+                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
+                response.Errors ? response.Errors : "",
+                "C", caller, callerType, header, "PUT"
+              );
+            }
+
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Delete :" + url);
             return reject(err);
           });
@@ -1218,21 +1216,14 @@ async function postAPI(url, body, header, caller, callerType, method) {
           return resolve(response);
         })
         .catch(async (err) => {
-          if (ref)
-            await updateLog(
-              err.response.Status ? err.response.Status : "500",
-              ref,
-              err.response.Result
-                ? JSON.stringify(err.response.Result)
-                : err.response.data
-                  ? JSON.stringify(err.response.data)
-                  : "",
-              err.response.Errors && err.response.Errors.length > 0
-                ? "APIERROR"
-                : "",
-              err.response.Errors ? err.response.Errors : "",
-              "C"
+          if (ref) {
+            await writeResponseLog(ref, url, "",
+              response.Status,
+              response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
+              response.Errors ? response.Errors : "",
+              "C", caller, callerType, header, "PUT"
             );
+          }
           logging("ROUTING", "Error [" + new Date().toLocaleString() + "] POST :" + url);
           return reject(err);
         });
@@ -1567,9 +1558,9 @@ async function retrieveFile(filename) {
         let url = await file_common.generateS3URL(filename, false).catch(err => {
           console.log("Retrieve File Error: ", err);
         });
-        if(url && url != ""){
+        if (url && url != "") {
           return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: url });
-        }else{
+        } else {
           return reject("DOCUMENTNOTFOUND");
         }
       } else return reject("DOCUMENTNOTFOUND");
@@ -2485,7 +2476,7 @@ async function writeImage(from, to, filename /*, org_filename*/, user, type) {
         }, raw: true
       });
       if (!docmas) return reject("DOCUMENTNOTFOUND");
-      
+
       // Find File
       let exists = fs.existsSync(from + "/" + filename);
       if (exists) {
