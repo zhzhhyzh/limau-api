@@ -307,8 +307,6 @@ exports.check_claim_eligibility = async (req, res) => {
     .then((result) => {
       if (result) {
         return returnSuccess(200, { isEligible: true }, res);
-      } else {
-        return returnSuccess(200, { isEligible: false }, res);
       }
     })
     .catch((err) => {
@@ -320,7 +318,20 @@ exports.check_claim_eligibility = async (req, res) => {
             : err.response
           : err
       );
-      return returnSuccess(200, { isEligible: false }, res);
+
+      let reasonText = "";
+      if (err && err.response && err.response.data) {
+        let error = err.response.data;
+        if (error.data.dateOfAccident) {
+          reasonText = error.data.dateOfAccident[0];
+        }
+
+        if (error.data.claimType) {
+          reasonText = error.data.claimType[0];
+        }
+      }
+
+      return returnSuccess(200, { isEligible: false, reason: reasonText }, res);
     });
 }
 
@@ -330,7 +341,7 @@ exports.create_claim = async (req, res) => {
   if (!req.body.dateOfAccident) errorObj.dateOfAccident = "FIELDISREQUIRED";
   if (!req.body.claimType) errorObj.claimType = "FIELDISREQUIRED";
   if (!req.body.policyNumber) errorObj.policyNumber = "FIELDISREQUIRED";
-  if (!req.body.attachmentName) errorObj.attachmentName = "FIELDISREQUIRED";
+  if (req.body.attachmentName && req.body.attachmentName.length == 0) errorObj.attachmentName = "FIELDISREQUIRED";
 
   if (!_.isEmpty(errorObj)) {
     return returnError(req, 400, errorObj, res);
@@ -352,50 +363,67 @@ exports.create_claim = async (req, res) => {
   let create_claim_url =
     process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_create_claim.url;
 
-  //Get Uploaded video or photo
-  let docInfo = await psdocmas.findOne({
-    where: {
-      psdocfnm: req.body.attachmentName,
-    },
-    raw: true,
-  });
-  if (!docInfo) return returnError(req, 500, "ATTACHMENTNOTFOUND", res);
-  let baseFilePath = returnBaseFilePath(docInfo.psdoctyp);
-  let filePath = baseFilePath + docInfo.psdocfnm;
+  let attachmentsNameArray = req.body.attachmentName;
+  let attachmentPathArray = [];
+  for (var i = 0; i < attachmentsNameArray.length; i++) {
+    let attObj = attachmentsNameArray[i];
+    //Get Uploaded video or photo
+    let docInfo = await psdocmas.findOne({
+      where: {
+        psdocfnm: attObj.sysfnm,
+      },
+      raw: true,
+    });
+    if (!docInfo) return returnError(req, 500, "ATTACHMENTNOTFOUND", res);
 
-  if (fs.existsSync(filePath)) {
+    let baseFilePath = returnBaseFilePath(docInfo.psdoctyp);
+    let filePath = baseFilePath + docInfo.psdocfnm;
+    if (fs.existsSync(filePath)) {
+      attachmentPathArray.push({ path: filePath, name: docInfo.psdoconm });
+    } else {
+      return returnError(req, 500, "ATTACHMENTNOTEXIST", res);
+    }
+  }
+
+
+  if (attachmentPathArray.length > 0) {
     const formData = new FormData();
     formData.append('vehicleNumber', req.body.veh_no);
     formData.append('dateOfAccident', req.body.dateOfAccident);
     formData.append('claimType', req.body.claimType);
     formData.append('policyNumber', req.body.policyNumber);
-    formData.append('attachments', fs.createReadStream(filePath), { filename: docInfo.psdoconm });
+
+    attachmentPathArray.forEach(file => {
+      formData.append('attachments', fs.createReadStream(file.path), { filename: file.name });
+    });
 
     await common
       .postAPI(create_claim_url, formData, headers_i2go, req.user.psmbruid, "C")
       .then(async (result) => {
         if (result) {
-          if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-            console.log("Document Deleted : " + docInfo.psdocfnm);
-          }
+          attachmentPathArray.forEach(async file => {
+            if (fs.existsSync(file.path)) {
+              fs.unlinkSync(file.path);
+              console.log("Document Deleted : " + file.name);
+            }
 
-          // Remove from Document Master
-          let document = await psdocmas.findOne({
-            where: {
-              psdocfnm: docInfo.psdocfnm
-            }, raw: true
-          });
-          if (document) {
-            await psdocmas.destroy({
+            // Remove from Document Master
+            let document = await psdocmas.findOne({
               where: {
-                id: document.id
-              }
-            }).catch(err => {
-              console.log("Delete Document Error", err);
+                psdocfnm: file.name
+              }, raw: true
             });
-            console.log("Image is successfully deleted")
-          }
+            if (document) {
+              await psdocmas.destroy({
+                where: {
+                  id: document.id
+                }
+              }).catch(err => {
+                console.log("Delete Document Error", err);
+              });
+            }
+          });
+
           return returnSuccess(200, { claimNo: result.data.number, claimUUID: result.data.self.id }, res);
         } else {
           return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -600,6 +628,28 @@ exports.list_claim_progress = async (req, res) => {
   });
 
   return returnSuccess(200, { data: claimProgressArr }, res);
+}
+
+exports.claim_type_ddl = async (req, res) => {
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid
+    }, raw: true
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": 'application/json',
+    "Authorization": 'i2go-id ' + member.psmbrptk
+  }
+
+  let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
+  let ddl = await common.getAPI(ddl_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
+    console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+    return { ddl: [] };
+  });
+
+  return returnSuccess(200, ddl, res);
 }
 
 function returnBaseFilePath(doctyp) {
