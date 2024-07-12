@@ -518,18 +518,20 @@ exports.generateReport = async (req, res) => {
   else if (type == "Y") date = year;
   else if (type == "R")
     date =
-      yy_start +
-      "/" +
-      _.padStart(mm_start, "2", "0") +
-      "/" +
+      
+      
+      
       _.padStart(dd_start, "2", "0") +
-      " - " +
-      yy_end +
-      "/" +
-      _.padStart(mm_end, "2", "0") +
-      "/" +
-      _.padStart(dd_end, "2", "0");
+     "/" + _.padStart(mm_start,"2","0")+"/"+yy_start+
+      " - " + 
+      
+    
+      _.padStart(dd_end, "2", "0") +"/"+ _.padStart(mm_end,"2","0")+"/"+yy_end+"\n";
 
+date += "Status: "
+if(req.body.psemlsts==="Y") date+="Subscribed" 
+else if(req.body.psemlsts==="N") date+="Unsubscribed" 
+else date+="All"
   // let fontSize = 10
   // if(req.body.fontSize&&req.body.fontSize!==""&&!isNaN(parseInt(req.body.fontSize))){
   //     fontSize = parseInt(req.body.fontSize)

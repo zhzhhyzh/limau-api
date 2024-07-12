@@ -113,7 +113,8 @@ exports.create_partner = async (req, res) => {
             phoneMobile: member.psmbrphn,
             email: member.psmbreml,
             userName: userName,
-            incrementEmail: true
+            incrementEmail: true,
+            skip_notifications: true
         }
 
         if (!req.body.idNumber || _.isEmpty(req.body.idNumber)) {
@@ -164,7 +165,8 @@ exports.create_partner = async (req, res) => {
             phoneMobile: member.psmbrphn,
             email: member.psmbreml,
             userName: userName,
-            incrementEmail: true
+            incrementEmail: true,
+            skip_notifications: true
         }
 
         if (!req.body.idNumber || _.isEmpty('' + req.body.idNumber)) {
