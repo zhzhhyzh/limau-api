@@ -41,4 +41,9 @@ router.post("/check_incident_type", authenticateRoute, claim.check_incident_type
 // @access  Private
 router.get("/list_claim_progress", authenticateRoute, claim.list_claim_progress);
 
+// @route   GET api/claim/claim_type_ddl
+// @desc    Get Claim Type
+// @access  Private
+router.get("/claim_type_ddl", authenticateRoute, claim.claim_type_ddl);
+
 module.exports = router;

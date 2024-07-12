@@ -602,6 +602,28 @@ exports.list_claim_progress = async (req, res) => {
   return returnSuccess(200, { data: claimProgressArr }, res);
 }
 
+exports.claim_type_ddl = async (req, res) => {
+  let member = await psmbrprf.findOne({
+      where: {
+          psmbruid: req.user.psmbruid
+      }, raw: true
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+      "Content-Type": 'application/json',
+      "Authorization": 'i2go-id ' + member.psmbrptk
+  }
+
+  let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
+  let ddl = await common.getAPI(ddl_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
+      console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+      return { ddl: [] };
+  });
+
+  return returnSuccess(200, ddl, res);
+}
+
 function returnBaseFilePath(doctyp) {
   let DIR = "";
   if (doctyp == "1") DIR = constant.documentTempPath;
