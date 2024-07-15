@@ -26,14 +26,15 @@ async function calculateRewardsProfiling() {
             let start = new Date();
             let today_start = new Date(start);
             today_start.setHours(0, 0, 0, 0);
-            let today_end = new Date(start);
+
+            let today_end = new Date(today_start);
             today_end.setHours(23, 59, 59, 999);
 
             // Find Profiling that statement Ends Today
             let profilings = await psrwdpfl.findAll({
                 where: {
                     pspflstd: {
-                        [Op.or]: [
+                        [Op.and]: [
                             { [Op.gte]: today_start },
                             { [Op.lte]: today_end },
                         ]
@@ -63,7 +64,7 @@ async function calculateRewardsProfiling() {
                     await rewards_common.calculateAveragePayment(member.psrwluid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
                         console.log("Process Average Payment Error", err);
                     });
-                    await rewards_common.calculateAverageUsage(member.psrwluid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
+                    await rewards_common.calculateAverageUsage(member.psrwpuid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
                         console.log("Process Average Usage Error", err);
                     });
                     await rewards_common.calculateAverageSteps(member.psrwluid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
@@ -107,7 +108,7 @@ async function patch_policy_information() {
 
             const headers_i2go = {
                 "Content-Type": 'application/json',
-                "Authorization": 'i2go-id 3ff342bba9c3320b24221b1032f78cbb518b6abd'
+                "Authorization": 'i2go 3ff342bba9c3320b24221b1032f78cbb518b6abd'
             }
 
             console.log("Records > " + policy.length);
@@ -181,7 +182,7 @@ async function create_policy_profiling() {
                     where: {
                         psrwpref: policy.psrwpref,
                         pspflstd: {
-                            [Op.lt]: policy_effective
+                            [Op.lt]: policy_start_date
                         },
                     }, raw: true
                 });
@@ -196,15 +197,23 @@ async function create_policy_profiling() {
                     return ""
                 })
 
-                if (!profiling && pricing) {
+                if (profiling.length < 1 && pricing) {
                     // Create Profiling
                     if (payment.psppttyp == 'F') {
                         // Create Full Year
-                        await rewards_common.generate_profiling(payment.psmbruid, policy_number, "Yearly", payment.pspptodr, pricing.yearly.basicOd, pricing.yearly.basicOd);
+                        await rewards_common.generate_profiling(payment.psmbruid, policy, "Yearly", payment.pspptodr, pricing.yearly.basicOd, pricing.yearly.basicOd);
                     } else if (payment.psppttyp == 'R') {
                         // Create Full Year but Payment is Monthly
-                        await rewards_common.generate_profiling(payment.psmbruid, policy_number, "Monthly", payment.pspptodr, pricing.yearly.basicOd, pricing.monthly.basicOd);
+                        await rewards_common.generate_profiling(payment.psmbruid, policy, "Monthly", payment.pspptodr, pricing.yearly.basicOd, pricing.monthly.basicOd);
                     }
+
+                    await psmbrppt.update({
+                        pspptpss: "Y"
+                    }, {
+                        where: {
+                            id: payment.id
+                        }
+                    })
                 }
             }
 
