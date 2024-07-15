@@ -5410,7 +5410,7 @@ exports.policy_cancellation = async (req, res) => {
   let errors = {};
   let err_ind = false;
 
-  return returnSuccessMessage(req, 500, "METHODUNAVAILABLE", res);
+  return returnSuccessMessage(req, 200, "METHODUNAVAILABLE", res);
 }
 
 exports.policy_detail = async (req, res) => {
@@ -5868,43 +5868,27 @@ exports.update_autodebit = async (req, res) => {
   let from_date = req.body.from ? req.body.from : "";
   let to_date = req.body.to ? req.body.to : "";
   let vehicle_id = req.body.vehicle_id ? req.body.vehicle_id : "";
-  let schedule_id = req.body.schedule_id ? req.body.schedule_id : "";
 
   let action = req.body.action ? req.body.action : "";
-  let existing_schedule = "";
 
   let policy_id = "";
-  if (!schedule_id || _.isEmpty(schedule_id)) {
-    if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
-    else {
-      let vehicle = await psmbrveh.findOne({
-        where: {
-          psmbruid: req.user.psmbruid,
-          psvehnme: vehicle_id
-        }, raw: true
-      });
+  if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
-      if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+  let vehicle = await psmbrveh.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+      psvehnme: vehicle_id
+    }, raw: true
+  });
 
-      existing_schedule = await psmbrads.findOne({
-        where: {
-          psadssts: "Y",
-          psvehpol: vehicle.psvehpol
-        }, raw: true
-      });
-    }
-  } else {
-    existing_schedule = await psmbrads.findOne({
-      where: {
-        psadsref: schedule_id
-      }, raw: true
-    });
+  if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
 
-    if (!existing_schedule) return returnError(req, 500, "NORECORDFOUND", res);
-    else {
-      policy_id = existing_schedule.psvehpol
-    }
-  }
+  let existing_schedule = await psmbrads.findOne({
+    where: {
+      psadssts: "Y",
+      psvehpol: vehicle.psvehpol
+    }, raw: true
+  });
 
   // Check If have existing schedule
   let today = new Date();
@@ -5969,6 +5953,19 @@ exports.update_autodebit = async (req, res) => {
   }
 
   if (err_ind) return returnError(req, 400, errors, res);
+
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "multipart/form-data",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
 
   // Check Current Auto Debit Status
   let quotation = await vehicle_common.get_quotation_information(headers_i2go, vehicle.psmbriid, req.user.psmbruid).catch(err => {
