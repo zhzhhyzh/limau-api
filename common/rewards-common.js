@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require("uuid");
 const common = require("./common.js");
 const _ = require("lodash");
 const telematicConfig = require("../constant/telematicConfig.js");
+const Sequelize = require("sequelize");
 
 // Model
 const psrwprdp = db.psrwprdp;
@@ -19,7 +20,7 @@ const psrwdpmd = db.psrwdpmd;
 const tmtrpmas = db.tmtrpmas;
 const psrwdusg = db.psrwdusg;
 const psrwdstp = db.psrwdstp;
-const tmtrpsum = db.pstrpsum;
+const tmtrpsum = db.tmtrpsum;
 const tmscrsum = db.tmscrsum;
 const psrwdcrp = db.psrwdcrp;
 const psrwdtre = db.psrwdtre;
@@ -522,7 +523,8 @@ async function credit_transaction(
   redp_trx_ref,
   earned_from,
   policy_id,
-  write_mntlog
+  write_mntlog,
+  update_processing_date
 ) {
   return new Promise(async (resolve, reject) => {
     let member = await psrwdmbr.findOne({
@@ -659,7 +661,8 @@ async function credit_transaction(
         trx_user,
         ext_ref,
         policy_id,
-        write_mntlog
+        write_mntlog,
+        update_processing_date
       ).then((resp) => {
         return resolve(resp);
       });
@@ -680,7 +683,8 @@ async function write_transaction(
   trx_user,
   ext_ref,
   policy_id,
-  write_mntlog
+  write_mntlog,
+  update_processing_date
 ) {
   return new Promise(async (resolve, reject) => {
     let trx_ref = uuidv4();
@@ -721,7 +725,8 @@ async function write_transaction(
           eRunning_bal,
           uRunning_bal,
           trx_code,
-          trx_amount
+          trx_amount,
+          update_processing_date
         );
 
         if (expiry_date && !_.isEmpty("" + expiry_date)) {
@@ -1305,127 +1310,95 @@ async function calculateAverageScores(
       },
       raw: true,
     });
-
-    let current_month_profile = await psrwdpfl.findOne({
-      where: {
-        psrwpref: policy.psrwpref,
-        psrwmuid: policy.psrwmuid,
-        pspflpmn: statement_month,
-      },
-      raw: true,
-    });
-
-    if (!current_month_profile) {
-      console.log("Something is wrong, no current month profile found");
-      return reject("NORECORDFOUND");
-    }
-
-    // Find Member Profile
-    let member = await psmbrprf.findOne({
-      where: {
-        psmbruid: member_id,
-      },
-      raw: true,
-    });
-
-    // Get Product
-    let product = await psrwprdp.findOne({
-      where: {
-        psprdcde: "UC",
-      },
-      raw: true,
-    });
-
-    // Check How many days in the statement month
-    let from_date = new Date(current_month_profile.pspflsfd);
-    let formatted_from =
-      from_date.getFullYear() +
-      "-" +
-      _.padStart(from_date.getMonth() + 1, 2, "0") +
-      "-" +
-      _.padStart(from_date.getDate(), 2, "0");
-    let to_date = new Date(current_month_profile.pspflstd);
-    let formatted_to =
-      to_date.getFullYear() +
-      "-" +
-      _.padStart(to_date.getMonth() + 1, 2, "0") +
-      "-" +
-      _.padStart(to_date.getDate(), 2, "0");
-
-    // Get Average Scores from Damoov
-    let safety_score = 0;
-    if (member.psmbrttk) {
-      let get_scores_url =
-        telematicConfig.tm_base_URL2 + "" + telematicConfig.tm_accumulate_score;
-      get_scores_url =
-        get_scores_url +
-        "?startDate=" +
-        formatted_from +
-        "&endDate=" +
-        formatted_to;
-
-      safety_score = await common
-        .getAPI(
-          get_scores_url,
-          {},
-          {
-            accept: "application/json",
-            authorization: "Bearer " + member.psmbrttk,
-          },
-          "SYS",
-          "C",
-          true
-        )
-        .catch((err) => {
-          console.log("Get Telematic Scores Error", err);
-          return 0;
-        });
-      safety_score = safety_score
-        ? safety_score.Result
-          ? safety_score.Result.SafetyScore
-            ? safety_score.Result.SafetyScore
-            : 0
-          : 0
-        : 0;
-    } else {
-      // Check if Score Summary Report have or not
-    }
-
-    // Check if need to calculate Average Score (rolling months Average)
-    let average_score = 0;
-    let profiling_history = await psrwdpfl.findAll({
-      where: {
-        psrwpref: policy.psrwpref,
-        psrwmuid: policy.psrwmuid,
-        pspflpmn: {
-          [Op.lte]: statement_month,
-        },
-      },
-      raw: true,
-      order: [["id", "desc"]],
-      attributes: ["id"],
-      limit: product.psprddrv ? parseInt(product.psprddrv) : 1,
-    });
-    if (profiling_history.length >= product.psprddrv) {
-      for (var i = 0; i < profiling_history.length; i++) {
-        let profile = profiling_history[i];
-        average_score = average_score + profile.pspfldsc;
-      }
-      average_score = (average_score + safety_score) / product.psprddrv;
-    }
-
-    await psrwdpfl.update(
-      {
-        pspfldsc: safety_score,
-        pspflasc: average_score,
-      },
-      {
+    {
+      let current_month_profile = await psrwdpfl.findOne({
         where: {
-          id: current_month_profile.id,
+          psrwpref: policy.psrwpref,
+          psrwmuid: policy.psrwmuid,
+          pspflpmn: statement_month,
         },
+        raw: true,
+      });
+
+      if (!current_month_profile) {
+        console.log("Something is wrong, no current month profile found");
+        return reject("NORECORDFOUND");
       }
-    );
-    return resolve(true);
+
+      // Find Member Profile
+      let member = await psmbrprf.findOne({
+        where: {
+          psmbruid: member_id,
+        },
+        raw: true,
+      });
+
+      // Get Product
+      let product = await psrwprdp.findOne({
+        where: {
+          psprdcde: "UC",
+        },
+        raw: true,
+      });
+
+      // Get Average Scores from Damoov
+      let from_date = new Date(current_month_profile.pspflsfd);
+      from_date.setHours(0, 0, 0, 0);
+      let to_date = new Date(current_month_profile.pspflstd);
+      to_date.setHours(23, 59, 59, 999);
+
+      // Check if Score Summary Report have or not
+      let scoring_summary = await tmscrsum.findAll({
+        where: {
+          psmbrpid: member.psmbruid,
+          psscrdat: {
+            [Op.between]: [from_date, to_date]
+          }
+        }, raw: true,
+        attributes: [[Sequelize.fn('AVG', Sequelize.col('psscrsco')), 'average_score']]
+      });
+
+      let safety_score = 0;
+      if (scoring_summary.length > 0) {
+        safety_score = scoring_summary[0].average_score
+      }
+
+      // Check if need to calculate Average Score (rolling months Average)
+      let average_score = 0;
+      let profiling_history = await psrwdpfl.findAll({
+        where: {
+          psrwpref: policy.psrwpref,
+          psrwmuid: policy.psrwmuid,
+          pspflpmn: {
+            [Op.lte]: statement_month,
+          },
+        },
+        raw: true,
+        order: [["id", "desc"]],
+        attributes: ["id"],
+        limit: product.psprddrv ? parseInt(product.psprddrv) : 1,
+      });
+      if (profiling_history.length >= product.psprddrv) {
+        for (var i = 0; i < profiling_history.length; i++) {
+          let profile = profiling_history[i];
+          average_score = average_score + profile.pspfldsc;
+        }
+        average_score = (average_score + safety_score) / product.psprddrv;
+      }
+
+      await psrwdpfl.update(
+        {
+          pspfldsc: safety_score,
+          pspflasc: average_score,
+        },
+        {
+          where: {
+            id: current_month_profile.id,
+          },
+        }
+      );
+      return resolve(true);
+    }
   });
 }
 
@@ -1454,6 +1427,25 @@ async function calculateCreditsToIssue(policy_number, statement_month) {
       },
       raw: true,
     });
+
+    if (current_month_profile.pspflapa) current_month_profile.pspflapa = parseFloat(current_month_profile.pspflapa);
+    if (current_month_profile.pspflaln) current_month_profile.pspflaln = parseFloat(current_month_profile.pspflaln);
+    if (current_month_profile.pspflacs) current_month_profile.pspflacs = parseFloat(current_month_profile.pspflacs);
+    if (current_month_profile.pspflasc) current_month_profile.pspflasc = parseFloat(current_month_profile.pspflasc);
+    if (current_month_profile.pspflpmt) current_month_profile.pspflpmt = parseFloat(current_month_profile.pspflpmt);
+    if (current_month_profile.pspflppd) current_month_profile.pspflppd = parseFloat(current_month_profile.pspflppd);
+    if (current_month_profile.pspfladc) current_month_profile.pspfladc = parseFloat(current_month_profile.pspfladc);
+    if (current_month_profile.pspflldy) current_month_profile.pspflldy = parseFloat(current_month_profile.pspflldy);
+    if (current_month_profile.pspfllen) current_month_profile.pspfllen = parseFloat(current_month_profile.pspfllen);
+    if (current_month_profile.pspfldsc) current_month_profile.pspfldsc = parseFloat(current_month_profile.pspfldsc);
+    if (current_month_profile.pspfldse) current_month_profile.pspfldse = parseFloat(current_month_profile.pspfldse);
+    if (current_month_profile.pspfldsr) current_month_profile.pspfldsr = parseFloat(current_month_profile.pspfldsr);
+    if (current_month_profile.pspflste) current_month_profile.pspflste = parseFloat(current_month_profile.pspflste);
+    if (current_month_profile.pspflrfe) current_month_profile.pspflrfe = parseFloat(current_month_profile.pspflrfe);
+    if (current_month_profile.pspflree) current_month_profile.pspflree = parseFloat(current_month_profile.pspflree);
+    if (current_month_profile.pspflapa) current_month_profile.pspflapa = parseFloat(current_month_profile.pspflapa);
+    if (current_month_profile.pspfladp) current_month_profile.pspfladp = parseFloat(current_month_profile.pspfladp);
+    if (current_month_profile.pspflast) current_month_profile.pspflast = parseFloat(current_month_profile.pspflast);
 
     let earning_option = {};
     for (var i = 0; i < accounts.length; i++) {
@@ -1591,18 +1583,21 @@ async function issueCredits(policy_number, statement_month) {
         raw: true,
       });
 
-      // Generate Transaction
-      await credit_transaction(
-        reward_member.psrwluid,
-        acc.psrwaccn,
-        "10",
-        current_month_profile.pspfllen,
-        "SYS",
-        "",
-        "",
-        policy_number,
-        policy.psrwpoid
-      );
+      let compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
+      if (compare_date != 0) {
+        // Generate Transaction
+        await credit_transaction(
+          reward_member.psrwluid,
+          acc.psrwaccn,
+          "10",
+          current_month_profile.pspfllen,
+          "SYS",
+          "",
+          "",
+          policy_number,
+          policy.psrwpoid, false, true
+        );
+      }
     }
     if (parseFloat(current_month_profile.pspflste) > 0) {
       // Find SC Account
@@ -1614,19 +1609,21 @@ async function issueCredits(policy_number, statement_month) {
         },
         raw: true,
       });
-
-      // Generate Transaction
-      await credit_transaction(
-        reward_member.psrwluid,
-        acc.psrwaccn,
-        "10",
-        current_month_profile.pspflste,
-        "SYS",
-        "",
-        "",
-        policy_number,
-        policy.psrwpoid
-      );
+      let compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
+      if (compare_date != 0) {
+        // Generate Transaction
+        await credit_transaction(
+          reward_member.psrwluid,
+          acc.psrwaccn,
+          "10",
+          current_month_profile.pspflste,
+          "SYS",
+          "",
+          "",
+          policy_number,
+          policy.psrwpoid
+        );
+      }
     }
     if (parseFloat(current_month_profile.pspfldse) > 0) {
       // Find DC Account
@@ -1639,18 +1636,21 @@ async function issueCredits(policy_number, statement_month) {
         raw: true,
       });
 
-      // Generate Transaction
-      await credit_transaction(
-        reward_member.psrwluid,
-        acc.psrwaccn,
-        "10",
-        current_month_profile.pspfldse,
-        "SYS",
-        "",
-        "",
-        policy_number,
-        policy.psrwpoid
-      );
+      let compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
+      if (compare_date != 0) {
+        // Generate Transaction
+        await credit_transaction(
+          reward_member.psrwluid,
+          acc.psrwaccn,
+          "10",
+          current_month_profile.pspfldse,
+          "SYS",
+          "",
+          "",
+          policy_number,
+          policy.psrwpoid
+        );
+      }
     }
     return resolve(true);
   });
@@ -1822,6 +1822,7 @@ async function generate_profiling(member_id, policy, payment_scheme, transaction
         let cycle_end = new Date(cycle_start);
         cycle_end.setMonth(cycle_end.getMonth() + 1);
         cycle_end.setDate(cycle_end.getDate() - 1);
+        cycle_end.setHours(23, 59, 59, 999);
 
         // Calculate Days Paid
         var difference = Math.abs(cycle_end.getTime() - cycle_start.getTime());
@@ -2035,7 +2036,8 @@ async function update_balance(
   earned_amount,
   unearned_amount,
   trx_code,
-  trx_amount
+  trx_amount,
+  update_processing_date
 ) {
   return new Promise(async (resolve, reject) => {
     let account = await psrwdacn.findOne({
@@ -2046,11 +2048,16 @@ async function update_balance(
     });
 
     if (account) {
+      let account_body = {
+        psrwacbl: earned_amount, // Earned
+        psrwaubl: unearned_amount, // Unearned
+      }
+      if (update_processing_date) {
+        account_body.psrwalpd = new Date();
+      }
+
       await psrwdacn.update(
-        {
-          psrwacbl: earned_amount, // Earned
-          psrwaubl: unearned_amount, // Unearned
-        },
+        account_body,
         {
           where: {
             id: account.id,
@@ -2210,7 +2217,7 @@ async function get_payment_debit_by_acc(member) {
         let accn = await psrwdacn.findOne({
           where: {
             psrwpoid: obj.psrwpoid,
-            psrwaprd: obj_prio.psprdcde,
+            psrwaprd: obj_prio,
             psrwacbl: { [Op.gt]: 0 },
           },
           raw: true,
@@ -2227,7 +2234,7 @@ async function get_payment_debit_by_acc(member) {
     let accn = await psrwdacn.findOne({
       where: {
         psrwmuid: member.psrwmuid,
-        psrwaprd: obj_prio.psprdcde,
+        psrwaprd: "FC",
         psrwacbl: { [Op.gt]: 0 },
       },
       raw: true,
@@ -2254,7 +2261,7 @@ async function sort_account_by_pending_expiry(accounts) {
     // Check Pending Expiry File
     let pending_expiry = await psrwdtre.findAll({
       where: {
-        psrwdacn: acn,
+        psrwaccn: acn,
       },
       raw: true,
       order: [["pstrxexp", "asc"]],
@@ -2404,6 +2411,7 @@ function get_product_configuration(product_code, tx_code) {
     return resolve(product_config);
   });
 }
+
 function format_header(member, policy_id) {
   return new Promise(async (resolve, reject) => {
     let header_balances = await balance_inquiry_by_acc(member.psrwmuid);
