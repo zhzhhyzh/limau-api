@@ -495,7 +495,7 @@ exports.check_incident_type = async (req, res) => {
       incidentDate: claimInfoObj.incidentDate,
       incidentType: claimInfoObj.extraData.claimType,
       isWindscreen: claimInfoObj.extraData.claimType == "WINDSCREEN" ? true : false,
-      isApproved: claimInfoObj.status == "Claim - Approved" ? true : false,
+      isApproved: claimInfoObj.status == "Approved" ? true : false,
       carMake: ""
     };
 
