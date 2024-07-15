@@ -126,4 +126,14 @@ router.post("/policy_cancellation", authenticateRoute, vehicle.policy_cancellati
 // @access  Private
 router.get("/policy_detail", authenticateRoute, vehicle.policy_detail);
 
+// @route   POST api/vehicle/setup_recurring
+// @desc    Upload Attachment to Quotation
+// @access  Private
+router.post("/setup_recurring", authenticateRoute, vehicle.off_recurring_schedule);
+
+// @route   GET api/vehicle/recurring_schedule
+// @desc    List Recurring Schedule
+// @access  Private
+router.get("/recurring_schedule", authenticateRoute, vehicle.off_recurring_schedule);
+
 module.exports = router;

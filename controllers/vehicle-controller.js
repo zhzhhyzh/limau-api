@@ -16,6 +16,7 @@ const psveharc = db.psveharc;
 const psmbrdnm = db.psmbrdnm;
 const psusrprf = db.psusrprf;
 const psdocmas = db.psdocmas;
+const psmbrads = db.psmbrads;
 
 // Common Function
 const Op = db.Sequelize.Op;
@@ -5861,6 +5862,168 @@ exports.policy_detail = async (req, res) => {
   }
 
   return returnSuccess(200, policies, res);
+}
+
+exports.off_recurring_schedule = async (req, res) => {
+  let from_date = req.body.from ? req.body.from : "";
+  let to_date = req.body.to ? req.body.to : "";
+  let vehicle_id = req.body.vehicle_id ? req.body.vehicle_id : "";
+  let action = req.body.action ? req.body.action : "";
+  if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+
+  let vehicle = await psmbrveh.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+      psmbrvid: vehicle_id
+    }, raw: true
+  });
+
+  if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+
+  // Check If have existing schedule
+  let today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let existing_schedule = await psmbrads.findOne({
+    where: {
+      psadssts: "Y",
+      psvehpol: vehicle.psvehpol
+    }, raw: true
+  });
+
+  // Date Validation
+  let errors = {};
+  let err_ind = false;
+  if (action || _.isEmpty(action)) {
+    err_ind = true;
+    errors.action = "FIELDISREQUIRED"
+  } else if (action != 'Y' && action != 'N') {
+    err_ind = true;
+    errors.action = "INVALIDDATAVALUE"
+  }
+
+
+  if (action == 'Y') {
+    if (existing_schedule) return returnError(req, 500, "EXISTINGSCHEDULEXISTS", res);
+
+    if (!from_date || _.isEmpty('' + from_date)) {
+      err_ind = true;
+      errors.from_date = "FIELDISREQUIRED"
+    } else {
+      from_date = new Date(from_date);
+      from_date.setHours(0, 0, 0, 0);
+
+      if (_.isNaN(from_date.getTime())) {
+        err_ind = true;
+        errors.from_date = "INVALIDDATAVALUE"
+      } else if (from_date.getTime() < today.getTime()) {
+        err_ind = true;
+        errors.from_date = "PASTDATE"
+      }
+    }
+
+    if (!to_date || _.isEmpty('' + to_date)) {
+      err_ind = true;
+      errors.to_date = "FIELDISREQUIRED"
+    } else {
+      to_date = new Date(to_date);
+      to_date.setHours(23, 59, 59, 999);
+
+      if (_.isNaN(to_date.getTime())) {
+        err_ind = true;
+        errors.to_date = "INVALIDDATAVALUE"
+      } else if (to_date.getTime() < today.getTime()) {
+        err_ind = true;
+        errors.to_date = "PASTDATE"
+      }
+    }
+
+    if (from_date.getTime() && to_date.getTime()) {
+      if (to_date.getTime() < from_date.getTime()) {
+        err_ind = true;
+        errors.from_date = "INVALIDDATAVALUE"
+      }
+    }
+  } else if (action == 'N') {
+    if (!existing_schedule) return returnError(req, 500, "NORECORDFOUND", res);
+  }
+
+  if (err_ind) return returnError(req, 400, errors, res);
+
+  let option = {
+    psvehpol: vehicle.psvehpol
+  }
+
+  if (action == 'Y') {
+    option.psadsfrd = from_date;
+    option.psadstrd = to_date;
+    option.psadsdat = new Date();
+    option.psadsref = uuidv4();
+
+    // Write Request
+    await psmbrads.create(option);
+  } else {
+    option.psadscdt = new Date();
+    option.psadssts = 'N'
+
+    // Update Request
+    await psmbrads.update(option, {
+      where: {
+        id: existing_schedule.id
+      }
+    });
+  }
+
+  return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
+}
+
+exports.recurring_history = async (req, res) => {
+  let limit = 10;
+  if (req.query.limit) limit = req.query.limit;
+
+  let from = 0;
+  if (!req.query.page) from = 0;
+  else from = parseInt(req.query.page) * parseInt(limit);
+
+  let vehicle_id = req.query.vehicle_id ? req.query.vehicle_id : "";
+  if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+
+  let vehicle = await psmbrveh.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+      psmbrvid: vehicle_id
+    }, raw: true
+  });
+
+  if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+
+  const { count, rows } = await psmbrads.findAndCountAll({
+    limit: parseInt(limit),
+    offset: from,
+    order: [['createdAt', 'DESC']],
+    where: {
+      psvehpol: vehicle.psvehpol
+    },
+    raw: true
+  });
+
+  let newRows = [];
+  for (var i = 0; i < rows.length; i++) {
+    let obj = rows[i];
+
+    if (obj.psadssts == 'Y') obj.active = "Y";
+    else obj.active = 'N'
+
+    newRows.push({
+      id: obj.psadsref,
+      from_date: await common.formatDate(obj.psadsfrd, "-"),
+      to_date: await common.formatDate(obj.psadstrd, "-"),
+      request_date: await common.formatDate(obj.psadsdat, "-"),
+      active: obj.active
+    });
+  }
+
+  if (count > 0) return returnSuccess(200, { total: count, data: newRows, extra: {} }, res);
+  else return returnSuccess(200, { total: 0, data: [] }, res);
 }
 
 async function vehicle_mapping(veh_attr) {
