@@ -16,6 +16,7 @@ const psveharc = db.psveharc;
 const psmbrdnm = db.psmbrdnm;
 const psusrprf = db.psusrprf;
 const psdocmas = db.psdocmas;
+const psmbrads = db.psmbrads;
 
 // Common Function
 const Op = db.Sequelize.Op;
@@ -5861,6 +5862,242 @@ exports.policy_detail = async (req, res) => {
   }
 
   return returnSuccess(200, policies, res);
+}
+
+exports.update_autodebit = async (req, res) => {
+  let from_date = req.body.from ? req.body.from : "";
+  let to_date = req.body.to ? req.body.to : "";
+  let vehicle_id = req.body.vehicle_id ? req.body.vehicle_id : "";
+  let schedule_id = req.body.schedule_id ? req.body.schedule_id : "";
+
+  let action = req.body.action ? req.body.action : "";
+  let existing_schedule = "";
+
+  let policy_id = "";
+  if (!schedule_id || _.isEmpty(schedule_id)) {
+    if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+    else {
+      let vehicle = await psmbrveh.findOne({
+        where: {
+          psmbruid: req.user.psmbruid,
+          psvehnme: vehicle_id
+        }, raw: true
+      });
+
+      if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+
+      existing_schedule = await psmbrads.findOne({
+        where: {
+          psadssts: "Y",
+          psvehpol: vehicle.psvehpol
+        }, raw: true
+      });
+    }
+  } else {
+    existing_schedule = await psmbrads.findOne({
+      where: {
+        psadsref: schedule_id
+      }, raw: true
+    });
+
+    if (!existing_schedule) return returnError(req, 500, "NORECORDFOUND", res);
+    else {
+      policy_id = existing_schedule.psvehpol
+    }
+  }
+
+  // Check If have existing schedule
+  let today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Date Validation
+  let errors = {};
+  let err_ind = false;
+  if (!action || _.isEmpty(action)) {
+    err_ind = true;
+    errors.action = "FIELDISREQUIRED"
+  } else if (action != 'Y' && action != 'N') {
+    err_ind = true;
+    errors.action = "INVALIDDATAVALUE"
+  }
+
+  if (action == 'Y') {
+    if (existing_schedule) return returnError(req, 500, "EXISTINGSCHEDULEXISTS", res);
+
+    if (!from_date || _.isEmpty('' + from_date)) {
+      err_ind = true;
+      errors.from_date = "FIELDISREQUIRED"
+    } else {
+      from_date = new Date(from_date);
+      from_date.setHours(0, 0, 0, 0);
+
+      if (_.isNaN(from_date.getTime())) {
+        err_ind = true;
+        errors.from_date = "INVALIDDATAVALUE"
+      } else if (from_date.getTime() < today.getTime()) {
+        err_ind = true;
+        errors.from_date = "PASTDATE"
+      }
+    }
+
+    if (!to_date || _.isEmpty('' + to_date)) {
+      err_ind = true;
+      errors.to_date = "FIELDISREQUIRED"
+    } else {
+      to_date = new Date(to_date);
+      to_date.setHours(23, 59, 59, 999);
+
+      if (_.isNaN(to_date.getTime())) {
+        err_ind = true;
+        errors.to_date = "INVALIDDATAVALUE"
+      } else if (to_date.getTime() < today.getTime()) {
+        err_ind = true;
+        errors.to_date = "PASTDATE"
+      }
+    }
+
+    if (!err_ind) {
+      if (from_date.getTime() && to_date.getTime()) {
+        if (to_date.getTime() < from_date.getTime()) {
+          err_ind = true;
+          errors.from_date = "INVALIDDATAVALUE"
+        }
+      }
+    }
+  } else if (action == 'N') {
+    if (!existing_schedule) return returnError(req, 500, "NORECORDFOUND", res);
+  }
+
+  if (err_ind) return returnError(req, 400, errors, res);
+
+  // Check Current Auto Debit Status
+  let quotation = await vehicle_common.get_quotation_information(headers_i2go, vehicle.psmbriid, req.user.psmbruid).catch(err => {
+    console.log(
+      "Get Quotation Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return "";
+  });
+  if (!quotation) {
+    console.log("Quotation Not Found");
+    return returnError(req, 500, "NORECORDFOUND", res);
+  }
+
+  if (action == 'Y') {
+    quotation.attributes = await updVehicle_field(quotation.attributes, "auto_debit", "Auto Debit", true, "Yes");
+  } else {
+    quotation.attributes = await updVehicle_field(quotation.attributes, "auto_debit", "Auto Debit", false, "No");
+  }
+
+  // Trigger Patch Incomplete Order
+  let patch_order_url =
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_patch.url;
+  patch_order_url = patch_order_url.replace(
+    "{{incompleteOrderID}}",
+    order_id
+  );
+
+  await common
+    .postAPI(
+      patch_order_url,
+      { attributes: quotation.attributes },
+      headers_i2go,
+      req.user.psmbruid,
+      "C",
+      "A"
+    ).catch((err) => {
+      console.log(
+        "Patch Incomplete Order Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
+
+      return returnError(req, 500, "UNEXPECTEDERROR", res);
+    });
+
+
+  let option = {
+    psvehpol: policy_id
+  }
+
+  if (action == 'Y') {
+    option.psadsfrd = from_date;
+    option.psadstrd = to_date;
+    option.psadsdat = new Date();
+    option.psadsref = uuidv4();
+
+    // Write Request
+    await psmbrads.create(option);
+  } else {
+    option.psadscdt = new Date();
+    option.psadssts = 'N'
+
+    // Update Request
+    await psmbrads.update(option, {
+      where: {
+        id: existing_schedule.id
+      }
+    });
+  }
+
+  return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
+}
+
+exports.autodebit_schedule = async (req, res) => {
+  let limit = 10;
+  if (req.query.limit) limit = req.query.limit;
+
+  let from = 0;
+  if (!req.query.page) from = 0;
+  else from = parseInt(req.query.page) * parseInt(limit);
+
+  let vehicle_id = req.query.vehicle_id ? req.query.vehicle_id : "";
+  if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+
+  let vehicle = await psmbrveh.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+      psvehnme: vehicle_id
+    }, raw: true
+  });
+
+  if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+
+  const { count, rows } = await psmbrads.findAndCountAll({
+    limit: parseInt(limit),
+    offset: from,
+    order: [['createdAt', 'DESC']],
+    where: {
+      psvehpol: vehicle.psvehpol
+    },
+    raw: true
+  });
+
+  let newRows = [];
+  for (var i = 0; i < rows.length; i++) {
+    let obj = rows[i];
+
+    if (obj.psadssts == 'Y') obj.active = "Y";
+    else obj.active = 'N'
+
+    newRows.push({
+      id: obj.psadsref,
+      from_date: await common.formatDate(obj.psadsfrd, "-"),
+      to_date: await common.formatDate(obj.psadstrd, "-"),
+      request_date: await common.formatDate(obj.psadsdat, "-"),
+      active: obj.active
+    });
+  }
+
+  if (count > 0) return returnSuccess(200, { total: count, data: newRows, extra: {} }, res);
+  else return returnSuccess(200, { total: 0, data: [] }, res);
 }
 
 async function vehicle_mapping(veh_attr) {
