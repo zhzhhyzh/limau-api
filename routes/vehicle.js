@@ -126,14 +126,14 @@ router.post("/policy_cancellation", authenticateRoute, vehicle.policy_cancellati
 // @access  Private
 router.get("/policy_detail", authenticateRoute, vehicle.policy_detail);
 
-// @route   POST api/vehicle/setup_recurring
-// @desc    Upload Attachment to Quotation
+// @route   POST api/vehicle/setup_autodebit
+// @desc    Setup Auto Debit for Policy
 // @access  Private
-router.post("/setup_recurring", authenticateRoute, vehicle.off_recurring_schedule);
+router.post("/setup_autodebit", authenticateRoute, vehicle.setup_autodebit);
 
-// @route   GET api/vehicle/recurring_schedule
-// @desc    List Recurring Schedule
+// @route   GET api/vehicle/autodebit_schedule
+// @desc    List Auto Debit Schedule
 // @access  Private
-router.get("/recurring_schedule", authenticateRoute, vehicle.off_recurring_schedule);
+router.get("/autodebit_schedule", authenticateRoute, vehicle.autodebit_schedule);
 
 module.exports = router;

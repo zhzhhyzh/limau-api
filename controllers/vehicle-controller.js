@@ -5864,7 +5864,7 @@ exports.policy_detail = async (req, res) => {
   return returnSuccess(200, policies, res);
 }
 
-exports.off_recurring_schedule = async (req, res) => {
+exports.setup_autodebit = async (req, res) => {
   let from_date = req.body.from ? req.body.from : "";
   let to_date = req.body.to ? req.body.to : "";
   let vehicle_id = req.body.vehicle_id ? req.body.vehicle_id : "";
@@ -5973,10 +5973,13 @@ exports.off_recurring_schedule = async (req, res) => {
     });
   }
 
+  // Check Current Auto Debit Status
+  
+
   return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
 }
 
-exports.recurring_history = async (req, res) => {
+exports.autodebit_schedule = async (req, res) => {
   let limit = 10;
   if (req.query.limit) limit = req.query.limit;
 
