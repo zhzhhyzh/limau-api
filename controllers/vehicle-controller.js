@@ -5864,7 +5864,7 @@ exports.policy_detail = async (req, res) => {
   return returnSuccess(200, policies, res);
 }
 
-exports.setup_autodebit = async (req, res) => {
+exports.update_autodebit = async (req, res) => {
   let from_date = req.body.from ? req.body.from : "";
   let to_date = req.body.to ? req.body.to : "";
   let vehicle_id = req.body.vehicle_id ? req.body.vehicle_id : "";
@@ -5974,7 +5974,7 @@ exports.setup_autodebit = async (req, res) => {
   }
 
   // Check Current Auto Debit Status
-  
+
 
   return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
 }
