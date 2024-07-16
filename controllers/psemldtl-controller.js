@@ -394,7 +394,7 @@ exports.generateReport = async (req, res) => {
 
   rows = await psemldtl.findAll({
     where: option,
-    attributes: ["psemladr", "psemlsts", "psemlstd", "psemlamb", "psemlmbn"],,
+    attributes: ["psemladr", "psemlsts", "psemlstd", "psemlamb", "psemlmbn"],
     raw: true,
     order: [["psemlstd", "asc"]],
   });
