@@ -370,7 +370,7 @@ exports.create_claim = async (req, res) => {
     //Get Uploaded video or photo
     let docInfo = await psdocmas.findOne({
       where: {
-        psdocfnm: attObj.sysfnm,
+        psdocfnm: attObj,
       },
       raw: true,
     });
