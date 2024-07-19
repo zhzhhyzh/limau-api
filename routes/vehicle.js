@@ -126,4 +126,14 @@ router.post("/policy_cancellation", authenticateRoute, vehicle.policy_cancellati
 // @access  Private
 router.get("/policy_detail", authenticateRoute, vehicle.policy_detail);
 
+// @route   POST api/vehicle/update_autodebit
+// @desc    Update Auto Debit for Policy
+// @access  Private
+router.post("/update_autodebit", authenticateRoute, vehicle.update_autodebit);
+
+// @route   GET api/vehicle/autodebit_schedule
+// @desc    List Auto Debit Schedule
+// @access  Private
+router.get("/autodebit_schedule", authenticateRoute, vehicle.autodebit_schedule);
+
 module.exports = router;

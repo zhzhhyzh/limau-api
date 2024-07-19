@@ -594,7 +594,7 @@ function loginDamoov(member) {
                         t_option.psmbrtrt = response.RefreshToken;
 
                     // Update Member Token - Telematic
-                    t_option.psmbrptk = i2go_token;
+//                    t_option.psmbrptk = i2go_token;
                     await psmbrprf.update(t_option,
                         { where: { psmbruid: member.psmbruid } }).catch(err => {
                             console.log("Update Token Error", err)

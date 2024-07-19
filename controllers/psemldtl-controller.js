@@ -76,7 +76,7 @@ exports.list = async (req, res) => {
   const { count, rows } = await psemldtl.findAndCountAll({
     limit: parseInt(limit),
     offset: from,
-    order: [["psemladr", "ASC"]],
+    order: [["createdAt", "DESC"]],
     where: option,
     raw: true,
     attributes: [
@@ -344,7 +344,7 @@ exports.generateReport = async (req, res) => {
       start_date.setHours(0, 0, 0, 0);
 
       if (to && !_.isEmpty("" + to)) {
-        let end_date = new Date(to);
+        end_date = new Date(to);
         end_date.setHours(23, 59, 59, 999);
       } else end_date = false;
     } else {
@@ -395,9 +395,9 @@ exports.generateReport = async (req, res) => {
 
   rows = await psemldtl.findAll({
     where: option,
-    attributes: ["psemladr", "psemlsts", "psemlstd", "psemlamb", "psemlmbn"],
+    attributes: ["psemladr", "psemlsts", "psemlstd", "psemlamb", "psemlmbn"],,
     raw: true,
-    order: [["psemladr", "asc"]],
+    order: [["psemlstd", "asc"]],
   });
 
   let newRows = [];
@@ -465,7 +465,7 @@ exports.generateReport = async (req, res) => {
     // let month_desc = await formatMonth(parseInt(month) - 1, "S");
 
     filename =
-      "Email Leads Detail Report" +
+      "Email Leads Listing" +
       "-" +
       yy_start +
       _.padStart(mm_start, "2", "0") +
@@ -475,7 +475,7 @@ exports.generateReport = async (req, res) => {
       _.padStart(mm_end, "2", "0") +
       _.padStart(dd_end, "2", "0");
   } else {
-    filename = "Email Leads Detail Report";
+    filename = "Email Leads Listing";
   }
   let end = "";
   if (format == "CSV") end = ".csv";
@@ -516,20 +516,46 @@ exports.generateReport = async (req, res) => {
   let date = "";
   if (type == "M") date = await formatMonth(parseInt(month) - 1, "F");
   else if (type == "Y") date = year;
-  else if (type == "R")
+  else if (type == "R") {
+
+    if((req.body.from && req.body.to)||req.body.from)
     date =
-      yy_start +
+      _.padStart(dd_start, "2", "0") +
       "/" +
       _.padStart(mm_start, "2", "0") +
       "/" +
-      _.padStart(dd_start, "2", "0") +
+      yy_start +
       " - " +
-      yy_end +
+      _.padStart(dd_end, "2", "0") +
       "/" +
       _.padStart(mm_end, "2", "0") +
       "/" +
-      _.padStart(dd_end, "2", "0");
-
+      yy_end +
+      "\n";
+        else {
+          start_date = new Date(rows[0].psemlstd)
+          dd_start = start_date.getDate();
+          mm_start = start_date.getMonth() + 1;
+          yy_start = start_date.getFullYear().toString().substring(-2);
+          date =
+          _.padStart(dd_start, "2", "0") +
+          "/" +
+          _.padStart(mm_start, "2", "0") +
+          "/" +
+          yy_start +
+          " - " +
+          _.padStart(dd_end, "2", "0") +
+          "/" +
+          _.padStart(mm_end, "2", "0") +
+          "/" +
+          yy_end +
+          "\n";
+        }
+  }
+  date += "Status: ";
+  if (req.body.status === "Y") date += "Subscribed";
+  else if (req.body.status === "N") date += "Unsubscribed";
+  else date += "All";
   // let fontSize = 10
   // if(req.body.fontSize&&req.body.fontSize!==""&&!isNaN(parseInt(req.body.fontSize))){
   //     fontSize = parseInt(req.body.fontSize)

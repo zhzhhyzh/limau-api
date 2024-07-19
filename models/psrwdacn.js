@@ -86,6 +86,10 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.DECIMAL(15, 2)
       // Non-Cashable Balance
     },
+    psrwalpd:{
+      type: Sequelize.DATE
+      // Last Processing Date
+    },
     crtuser: {
       type: Sequelize.STRING(255)
       // Creation User
