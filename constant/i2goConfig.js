@@ -313,6 +313,10 @@ const i2go_upcoming_payment = {
     url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}"
 }
 
+const i2go_policy_cancellation = {
+    type: "DELETE",
+    url: "/api/v3/policy-service/policies/{{policyID}}/"
+}
 
 // Choices
 const i2go_choice_postCode = {
@@ -467,5 +471,6 @@ module.exports = {
     i2go_attachment_add,
     i2go_payment_history,
     i2go_upcoming_payment,
-    i2go_bank_name
+    i2go_bank_name,
+    i2go_policy_cancellation
 }
