@@ -4645,6 +4645,14 @@ exports.list_policy = async (req, res) => {
       ],
     });
 
+    // Check Claim Status
+    let claims = await claim_common.checkClaim(member.psmbruid, version_id, headers_i2go).catch(err => {
+      return false;
+    });
+
+    if (claims) obj.claims = claims && claims.claimStatusHistory ? claims.claimStatusHistory : [];
+    else obj.claims = [];
+
     formatted.push({
       order_type: obj.type,
       order_id: obj.order_id,
@@ -4663,7 +4671,8 @@ exports.list_policy = async (req, res) => {
       id: obj.grouped_vehicle,
       start_date: obj.policy_start,
       end_date: obj.policy_end,
-      policy_number: obj.number
+      policy_number: obj.number,
+      claim: obj.claims
     });
   }
 
