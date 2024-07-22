@@ -68,13 +68,28 @@ exports.get_claim_list_status = async (req, res) => {
     return returnError(req, 500, "NORECORDFOUND", res);
   else {
     let claimArr = [];
+    let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
+
     for (var i = 0; i < claimInfo.length; i++) {
       let claimInfoObj = claimInfo[i];
+      let claim_type_desc = "";
+
+      ddl_url = ddl_url.replace("{{key}}", claimInfoObj.extraData.claimType);
+      let ddl = await common.getAPI(ddl_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
+        console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+        return { ddl: [] };
+      });
+
+      if(ddl && ddl.length == 1){
+        claim_type_desc = ddl[0].value;
+      }
+
       claimArr.push({
         claimNumber: claimInfoObj.number,
         claimStatus: claimInfoObj.status,
         incidentDate: claimInfoObj.incidentDate,
-        incidentType: claimInfoObj.extraData.claimType
+        incidentType: claimInfoObj.extraData.claimType,
+        incidentTypeDesc: claim_type_desc || ""
       });
     }
 
@@ -660,6 +675,7 @@ exports.claim_type_ddl = async (req, res) => {
   }
 
   let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
+  ddl_url = ddl_url.replace("{{key}}", "");
   let ddl = await common.getAPI(ddl_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
     console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
     return { ddl: [] };
