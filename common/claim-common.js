@@ -5,6 +5,8 @@ const _ = require("lodash");
 
 // Model
 const psmbrprf = db.psmbrprf;
+const pssyspar = db.pssyspar;
+
 const Op = db.Sequelize.Op;
 
 // Constant
@@ -121,12 +123,39 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
         });
       }
 
+      let claim_type_desc = "";
+      let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
+      ddl_url = ddl_url.replace("{{key}}", claimInfo[0].extraData.claimType);
+      let ddl = await common.getAPI(ddl_url, {}, headers_i2go, member_id, "C").catch(err => {
+        console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+        return { ddl: [] };
+      });
+
+      if (ddl && ddl.length == 1) {
+        claim_type_desc = ddl[0].value;
+      }
+
+      //Retrieve Hotline number
+      let hotline_number = "";
+      await pssyspar.findOne({
+        raw: true,
+        attributes: ['psclmcnt']
+      }).then(async syspar => {
+        if (syspar) {
+          hotline_number = syspar.psclmcnt;
+        }
+      }).catch(err => {
+        console.log(err);
+      });
+
       return resolve({
         claimNumber: claimInfo[0].number,
         claimStatus: claimInfo[0].status,
         incidentDate: claimInfo[0].incidentDate,
         incidentType: claimInfo[0].extraData.claimType,
-        claimStatusHistory: completeArr
+        incidentTypeDesc: claim_type_desc || "",
+        claimStatusHistory: completeArr,
+        hotline: hotline_number
       });
     }
   });
