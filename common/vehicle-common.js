@@ -71,6 +71,14 @@ function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind,
 
     let policy_information = {};
     let version = await common.getAPI(get_version_url, {}, i2go_token, member_id, "C", true).catch(err => {
+      console.log(
+        "Get Policy Version Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
       return "";
     });
     if (version && !_.isEmpty(version)) {
@@ -83,6 +91,14 @@ function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind,
         get_vehicle_url = get_vehicle_url.replace("{{vehicle}}", version.items[0].id);
 
         let vehicle = await common.getAPI(get_vehicle_url, {}, i2go_token, member_id, "C", true).catch(err => {
+          console.log(
+            "Get Vehicle Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
           return "";
         });
         if (vehicle && !_.isEmpty(vehicle)) policy_information.vehicle = vehicle;
@@ -93,6 +109,14 @@ function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind,
         get_order_url = get_order_url.replace("{{incompleteOrderID}}/?expand=items,policy", version.incompleteOrder.id);
 
         let order = await common.getAPI(get_order_url, {}, i2go_token, member_id, "C", true).catch(err => {
+          console.log(
+            "Get Order Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
           return "";
         });
         if (order && !_.isEmpty(order)) policy_information.order = order;
@@ -453,7 +477,7 @@ function group_vehicle(orders, i2go_token, member_id) {
     let grouped_item = [];
     for (var i = 0; i < orders.length; i++) {
       let obj = orders[i];
-      let id = obj.href.split("/");
+      let id = obj['href'].split("/");
       id = id[id.length - 1];
 
       let quotations = [];
@@ -476,12 +500,12 @@ function group_vehicle(orders, i2go_token, member_id) {
           });
 
           if (policy_information && policy_information.policy) {
-            policy_start = policy_information.startDate;
-            policy_end = policy_information.endDate;
+            policy_start = policy_information.version.startDate;
+            policy_end = policy_information.version.endDate;
 
             // Find Endorsement Draft (Quotation) 
             let get_endorsement_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_draft.url;
-            get_endorsement_quotation_url.replace("{{policyID}}", policy_information.policy.self.id);
+            get_endorsement_quotation_url = get_endorsement_quotation_url.replace("{{policyID}}", policy_information.policy.self.id);
 
             let endorsement_quotation = await common.getAPI(get_endorsement_quotation_url, {}, i2go_token, member_id, "C", true).catch(err => {
               console.log(
