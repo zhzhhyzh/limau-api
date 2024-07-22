@@ -396,7 +396,7 @@ const i2go_bank_name = {
 
 const i2go_claim_type = {
     type: "GET",
-    url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=claim-type"
+    url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=claim-type&key={{key}}"
 }
 
 module.exports = {
