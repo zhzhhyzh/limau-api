@@ -50,7 +50,7 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
     if (!claimInfo || _.isEmpty(claimInfo) || claimInfo.length == 0)
       return resolve(false);
     else {
-      let claimHistoryArr = claimInfo[0].extraData.statusHistory;
+      let claimHistoryArr = claimInfo[0].extraData.statusHistory || [];
       let completeArr = [];
       if (claimHistoryArr.length > 0) {
         for (var i = 0; i < claimHistoryArr.length; i++) {
