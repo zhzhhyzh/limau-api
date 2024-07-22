@@ -8,6 +8,7 @@ const FormData = require('form-data');
 // Table File
 const psmbrprf = db.psmbrprf;
 const psdocmas = db.psdocmas;
+const pssyspar = db.pssyspar;
 
 // Common Function
 const Op = db.Sequelize.Op;
@@ -76,7 +77,22 @@ exports.get_claim_list_status = async (req, res) => {
         incidentType: claimInfoObj.extraData.claimType
       });
     }
-    return returnSuccess(200, { data: claimArr }, res);
+
+    //Retrieve Hotline number
+    let hotline_number = "";
+    await pssyspar.findOne({
+      raw: true,
+      attributes: ['psclmcnt']
+    }).then(async syspar => {
+      if (syspar) {
+        hotline_number = syspar.psclmcnt;
+      }
+    }).catch(err => {
+      console.log(err);
+      return returnError(req, 500, "UNEXPECTEDERROR", res);
+    });
+
+    return returnSuccess(200, { data: claimArr, hotline: hotline_number }, res);
   }
 }
 
