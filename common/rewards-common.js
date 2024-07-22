@@ -1578,13 +1578,21 @@ async function issueCredits(policy_number, statement_month) {
         where: {
           psrwmuid: policy.psrwmuid,
           psrwpoid: policy.psrwpoid,
-          psprdcde: "UC",
+          psrwaprd: "UC",
         },
         raw: true,
       });
 
-      let compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
-      if (compare_date != 0) {
+      let bypass = false;
+      let compare_date = "";
+      if (!acc.psrwalpd || _.isEmpty('' + acc.psrwalpd)) {
+        bypass = true;
+      } else {
+        bypass = false;
+        compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
+      }
+
+      if (bypass || compare_date != 0) {
         // Generate Transaction
         await credit_transaction(
           reward_member.psrwluid,
@@ -1605,12 +1613,21 @@ async function issueCredits(policy_number, statement_month) {
         where: {
           psrwmuid: policy.psrwmuid,
           psrwpoid: policy.psrwpoid,
-          psprdcde: "SC",
+          psrwaprd: "SC",
         },
         raw: true,
       });
-      let compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
-      if (compare_date != 0) {
+
+      let bypass = false;
+      let compare_date = "";
+      if (!acc.psrwalpd || _.isEmpty('' + acc.psrwalpd)) {
+        bypass = true;
+      } else {
+        bypass = false;
+        compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
+      }
+
+      if (bypass || compare_date != 0) {
         // Generate Transaction
         await credit_transaction(
           reward_member.psrwluid,
@@ -1621,7 +1638,7 @@ async function issueCredits(policy_number, statement_month) {
           "",
           "",
           policy_number,
-          policy.psrwpoid
+          policy.psrwpoid, false, true
         );
       }
     }
@@ -1631,13 +1648,21 @@ async function issueCredits(policy_number, statement_month) {
         where: {
           psrwmuid: policy.psrwmuid,
           psrwpoid: policy.psrwpoid,
-          psprdcde: "DC",
+          psrwaprd: "DC",
         },
         raw: true,
       });
 
-      let compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
-      if (compare_date != 0) {
+      let bypass = false;
+      let compare_date = "";
+      if (!acc.psrwalpd || _.isEmpty('' + acc.psrwalpd)) {
+        bypass = true;
+      } else {
+        bypass = false;
+        compare_date = await common.compareDate(acc.psrwalpd, new Date(), false);
+      }
+
+      if (bypass || compare_date != 0) {
         // Generate Transaction
         await credit_transaction(
           reward_member.psrwluid,
@@ -1648,7 +1673,7 @@ async function issueCredits(policy_number, statement_month) {
           "",
           "",
           policy_number,
-          policy.psrwpoid
+          policy.psrwpoid, false, true
         );
       }
     }
@@ -2095,7 +2120,7 @@ async function update_balance(
             raw: true,
           });
           if (template) {
-            let receivers = await common.formatReceiver(member.psmbrphn, "PSH");
+            let receivers = await common.formatReceiver(member.psmbreml, "PSH");
 
             // Validate Push Notification Receiver
             let strangers = receivers.not_found;
@@ -2103,7 +2128,7 @@ async function update_balance(
             let toSend = await common.formatPushRecvContent(
               members_with_lang,
               template,
-              { pstrxamt: trx_amount, psprdcde: account.psrwaprd }
+              { pscrdamt: trx_amount, psprdcde: account.psrwaprd }
             );
             await common
               .osSendPush(
