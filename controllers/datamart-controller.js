@@ -138,7 +138,7 @@ exports.dataMartMaintenance = async (req, res) => {
             businessPartnerObj.igcfphno = businessPartner.phone;
             businessPartnerObj.igcfemal = businessPartner.email;
 
-            await generateCIF(businessPartnerObj, req.user.psusrunm, t).then(async () => {
+            await generateCIF(businessPartnerObj, req.user.psusrunm, "UPD",t).then(async () => {
                 await t.commit();
                 return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
             }).catch(async (error) => {
@@ -174,7 +174,7 @@ exports.dataMartMaintenance = async (req, res) => {
     }
 }
 
-async function generateCIF(inputObj, caller, trans) {
+async function generateCIF(inputObj, caller, action, trans) {
     return new Promise(async (resolve, reject) => {
         if (_.isEmpty(inputObj)) {
             return resolve(true);
@@ -204,6 +204,8 @@ async function generateCIF(inputObj, caller, trans) {
                     });
                 });
             } else { //Perform Creation 
+                if(action == "UPD") return resolve(true);
+                
                 newObj.igcfuuid = inputObj.igcfuuid;
                 newObj.crtuser = caller;
                 await dmcommon.createOrUpdateIgCifmas(newObj, "A", "", trans).then(() => {
