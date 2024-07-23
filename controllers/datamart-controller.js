@@ -301,8 +301,8 @@ async function generatePolicyVersion(req, trans) {
             policyVersionOj.igpovrmt = policyVersion.mtaType;
             policyVersionOj.igpovrsd = policyVersion.start_date;
             policyVersionOj.igpovred = policyVersion.end_date;
-            policyVersionOj.igpovric = policyVersion.is_current && (policyVersion.is_current).toLowerCase() == "true" ? true : false;
-            policyVersionOj.igpovrir = policyVersion.auto_debit && (policyVersion.auto_debit).toLowerCase() == "true" ? true : false;
+            policyVersionOj.igpovric = policyVersion.is_current && String(policyVersion.is_current).toLowerCase() == "true" ? true : false;
+            policyVersionOj.igpovrir = policyVersion.auto_debit && String(policyVersion.auto_debit).toLowerCase() == "true" ? true : false;
             policyVersionOj.mntuser = req.user.psusrunm;
 
             await igpolver.findOne({
