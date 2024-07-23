@@ -27,7 +27,7 @@ const validatePssysparInput = require('../validation/pssyspar-validation');
 exports.findOne = async (req, res) => {
     pssyspar.findOne({
         raw: true,
-        attributes: ['pscomnme', 'pslotime']
+        attributes: ['pscomnme', 'pslotime', 'psclmcnt', 'pslimcnt']
     }).then(async syspar => {
         if (syspar) {
             return returnSuccess(200, syspar, res);
@@ -54,6 +54,8 @@ exports.update = async (req, res) => {
 
             const new_update = {
                 pslotime: req.body.pslotime,
+                psclmcnt: req.body.psclmcnt,
+                pslimcnt: req.body.pslimcnt,
                 mntuser: req.user.psusrunm
             };
 
