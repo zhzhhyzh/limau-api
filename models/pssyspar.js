@@ -37,6 +37,16 @@ module.exports = (sequelize, Sequelize) => {
       defaultValue: 300
       // Auto Logout timer(Seconds)
     },
+    psclmcnt: {
+      type: Sequelize.STRING(35),
+      allowNull: false
+      // Claim Contact Number
+    },
+
+    pslimcnt: {
+      type: Sequelize.STRING(35),
+      // Limau Contact Number
+    },
     mntuser: {
       type: Sequelize.STRING(255)
       // Last Maint User
