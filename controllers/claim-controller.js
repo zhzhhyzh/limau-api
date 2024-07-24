@@ -80,7 +80,7 @@ exports.get_claim_list_status = async (req, res) => {
         return { ddl: [] };
       });
 
-      if(ddl && ddl.length == 1){
+      if (ddl && ddl.length == 1) {
         claim_type_desc = ddl[0].value;
       }
 
@@ -455,7 +455,20 @@ exports.create_claim = async (req, res) => {
             }
           });
 
-          return returnSuccess(200, { claimNo: result.data.number, claimUUID: result.data.self.id }, res);
+          //Retrieve Hotline number
+          let hotline_number = "";
+          await pssyspar.findOne({
+            raw: true,
+            attributes: ['psclmcnt']
+          }).then(async syspar => {
+            if (syspar) {
+              hotline_number = syspar.psclmcnt;
+            }
+          }).catch(err => {
+            console.log("Get Holine Error:", err);
+          });
+
+          return returnSuccess(200, { claimNo: result.data.number, claimUUID: result.data.self.id, hotline: hotline_number }, res);
         } else {
           return returnError(req, 500, "UNEXPECTEDERROR", res);
         }
