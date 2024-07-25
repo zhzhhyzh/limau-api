@@ -71,6 +71,14 @@ function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind,
 
     let policy_information = {};
     let version = await common.getAPI(get_version_url, {}, i2go_token, member_id, "C", true).catch(err => {
+      console.log(
+        "Get Policy Version Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
       return "";
     });
     if (version && !_.isEmpty(version)) {
@@ -83,6 +91,14 @@ function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind,
         get_vehicle_url = get_vehicle_url.replace("{{vehicle}}", version.items[0].id);
 
         let vehicle = await common.getAPI(get_vehicle_url, {}, i2go_token, member_id, "C", true).catch(err => {
+          console.log(
+            "Get Vehicle Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
           return "";
         });
         if (vehicle && !_.isEmpty(vehicle)) policy_information.vehicle = vehicle;
@@ -93,6 +109,14 @@ function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind,
         get_order_url = get_order_url.replace("{{incompleteOrderID}}/?expand=items,policy", version.incompleteOrder.id);
 
         let order = await common.getAPI(get_order_url, {}, i2go_token, member_id, "C", true).catch(err => {
+          console.log(
+            "Get Order Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
           return "";
         });
         if (order && !_.isEmpty(order)) policy_information.order = order;
@@ -448,18 +472,62 @@ function get_vehicle_information(i2go_token, vehicle_id, member_id) {
   })
 }
 
-function group_vehicle(orders) {
+function group_vehicle(orders, i2go_token, member_id) {
   return new Promise(async (resolve, reject) => {
     let grouped_item = [];
     for (var i = 0; i < orders.length; i++) {
       let obj = orders[i];
+      let id = obj['href'].split("/");
+      id = id[id.length - 1];
 
+      let quotations = [];
+      let policy_start = "";
+      let policy_end = "";
       if (obj && obj.item && obj.item.attributes.length > 0) {
         let app_vehicle = await getVehicle_field(obj.item.attributes, "app_vehicle");
-        if (app_vehicle && !_.isEmpty(app_vehicle)) {
-          let id = obj.href.split("/");
-          id = id[id.length - 1];
+        if (obj.type == 'Policy' && i2go_token) {
+          // Find Policy ID
+          let policy_information = await get_policy_information(i2go_token, id, true, false, false, member_id).catch(err => {
+            console.log(
+              "Get Policy Information Error",
+              err && err.response
+                ? err.response.data
+                  ? err.response.data
+                  : err.response
+                : err
+            );
+            return "";
+          });
 
+          if (policy_information && policy_information.policy) {
+            policy_start = policy_information.version.startDate;
+            policy_end = policy_information.version.endDate;
+
+            // Find Endorsement Draft (Quotation) 
+            let get_endorsement_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_draft.url;
+            get_endorsement_quotation_url = get_endorsement_quotation_url.replace("{{policyID}}", policy_information.policy.self.id);
+
+            let endorsement_quotation = await common.getAPI(get_endorsement_quotation_url, {}, i2go_token, member_id, "C", true).catch(err => {
+              console.log(
+                "Get Endorsement Quotation Error",
+                err && err.response
+                  ? err.response.data
+                    ? err.response.data
+                    : err.response
+                  : err
+              );
+              return [];
+            });
+
+            if (endorsement_quotation && endorsement_quotation.length > 0) {
+              for (var j = 0; j < endorsement_quotation.length; j++) {
+                quotations.push(endorsement_quotation[j].incompleteOrder.id)
+              }
+            }
+          }
+        }
+
+        if (app_vehicle && !_.isEmpty(app_vehicle)) {
           grouped_item.push({
             type: obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type,
             sub_type: obj.type == 'CoverNote' ? obj.item && obj.item.number.indexOf("GAP") != -1 ? "GAP" : "Policy" : "",
@@ -470,7 +538,10 @@ function group_vehicle(orders) {
             vehicle: obj.item,
             position: await assign_position(obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type),
             amount: obj.amount ? obj.amount : "0.00",
-            nextRenewalDate: obj.nextRenewalDate ? obj.nextRenewalDate : ""
+            nextRenewalDate: obj.nextRenewalDate ? obj.nextRenewalDate : "",
+            quotations: quotations,
+            policy_start: policy_start,
+            policy_end: policy_end
           })
         }
       }
@@ -499,11 +570,15 @@ function group_vehicle(orders) {
           position: item.position,
           amount: item.amount,
           nextRenewalDate: item.nextRenewalDate,
+          policy_start: item.policy_start,
+          policy_end: item.policy_end
         };
       }
 
       itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.order_id, version_id: item.version_id });
-
+      for (var j = 0; j < item.quotations.length; j++) {
+        itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.quotations[j], version_id: "" });
+      }
       return itm;
     }, {});
     const result = Object.values(groupedByVehicleId);

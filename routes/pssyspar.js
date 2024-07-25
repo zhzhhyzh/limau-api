@@ -12,4 +12,9 @@ const pssyspar = require("../controllers/pssyspar-controller");
 // @access  Private
 router.get('/detail', authenticateRoute, pssyspar.findOne);
 
+// @route   GET api/pssyspar/update
+// @desc    System Parameter
+// @access  Private
+router.post('/update', authenticateRoute, pssyspar.update);
+
 module.exports = router;

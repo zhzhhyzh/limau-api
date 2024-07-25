@@ -2976,13 +2976,39 @@ exports.get_pg_url = async (req, res) => {
             console.log("No Record found from i2go");
             return returnError(req, 500, "NORECORDFOUND", res);
         } else {
+            // Check if need to utilize credits
+            let use_credit = false;
+            if (order.attributes && order.attributes.length > 0) {
+                use_credit = await getVehicle_field(order.attributes, "utilize_credit", false);
+                if (!use_credit || _.isEmpty('' + use_credit)) use_credit = false;
+            };
+
+            // Check if Applying any Promo Code
+            let use_promo = await psmbrprc.findOne({
+                where: {
+                    psprcqid: order_id,
+                    psmbruid: member.psmbruid,
+                    psprcrst: "PEN"
+                }, raw: true
+            });
+            let extraData = {
+                checkCredits: use_credit
+            };
+            if (use_promo && use_promo.psprcram && !_.isNaN(parseFloat(use_promo.psprcram)) && parseFloat(use_promo.psprcram) > 0) {
+                extraData.voucher = {
+                    "amount": parseFloat(use_promo.psprcram),
+                    "code": use_promo.psprccde,
+                    "reference": use_promo.psprcref
+                }
+            }
+
             // Generate PG URL
             let pg_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_pg_url.url;
             let body_i2go = {
                 "incompleteOrder": order_id,
-                "successUrl": "https://web-limau.33digitec.xyz/payment/callback?order_id=" + order_id + "&status=success",
-                "failUrl": "https://web-limau.33digitec.xyz/payment/callback?order_id=" + order_id + "&status=failed",
-                "extraData": {}
+                "successUrl": process.env.LIMAU_URL + "/payment/callback?order_id=" + order_id + "&status=success",
+                "failUrl": process.env.LIMAU_URL + "/payment/callback?order_id=" + order_id + "&status=failed",
+                "extraData": extraData
             }
 
             await common.postAPI(pg_url, body_i2go, headers_i2go, req.user.psmbruid, "C").then((resp) => {
@@ -5675,7 +5701,7 @@ exports.gen_quotation = async (req, res) => {
 }
 
 exports.topup = async (req, res) => {
-    let policy_ = req.body.order_id ? req.body.order_id : "";
+    let order_id = req.body.order_id ? req.body.order_id : "";
     if (!order_id || _.isEmpty(order_id)) return returnError(req, 400, { order_id: "FIELDISREQUIRED" }, res);
 
     let member = await psmbrprf.findOne({

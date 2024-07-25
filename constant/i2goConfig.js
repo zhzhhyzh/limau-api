@@ -310,9 +310,13 @@ const i2go_payment_history = {
 
 const i2go_upcoming_payment = {
     type: "GET",
-    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}"
+    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}&policies={{policy_number}}"
 }
 
+const i2go_policy_cancellation = {
+    type: "DELETE",
+    url: "/api/v3/policy-service/policies/{{policyID}}/"
+}
 
 // Choices
 const i2go_choice_postCode = {
@@ -388,6 +392,11 @@ const i2go_update_risk = {
 const i2go_bank_name = {
     type: "GET",
     url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=bank-code"
+}
+
+const i2go_claim_type = {
+    type: "GET",
+    url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=claim-type&key={{key}}"
 }
 
 module.exports = {
@@ -467,5 +476,7 @@ module.exports = {
     i2go_attachment_add,
     i2go_payment_history,
     i2go_upcoming_payment,
-    i2go_bank_name
+    i2go_bank_name,
+    i2go_policy_cancellation,
+    i2go_claim_type
 }
