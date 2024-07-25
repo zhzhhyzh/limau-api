@@ -577,7 +577,7 @@ function group_vehicle(orders, i2go_token, member_id) {
 
       itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.order_id, version_id: item.version_id });
       for (var j = 0; j < item.quotations.length; j++) {
-        itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.quotations[j].incompleteOrder.id, version_id: "" });
+        itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.quotations[j], version_id: "" });
       }
       return itm;
     }, {});

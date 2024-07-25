@@ -1085,6 +1085,12 @@ exports.create_vehicle = async (req, res) => {
                 veh_no = req.body.veh_no;
             }
         }
+        // Validate GAP Plan
+        let gap_coverage = req.body.gap_coverage ? req.body.gap_coverage : 0;
+        if (!req.body.gap_coverage || _.isEmpty('' + req.body.gap_coverage)) {
+            err_ind = true;
+            errors.gap_coverage = "INVALIDDATAVALUE";
+        }
 
         if (err_ind) return returnError(req, 400, errors, res);
         // Find Exist
@@ -1296,9 +1302,27 @@ exports.create_vehicle = async (req, res) => {
                     "value": seat_capacity,
                     "value_display": seat_capacity
                 },
+                {
+                    "key": "guaranteed_asset_protection",
+                    "key_display": "Guaranteed Asset Protection (GAP)",
+                    "value": true,
+                    "value_display": "Yes"
+                },
+                {
+                    "key": "gap_coverage",
+                    "key_display": "Gap Coverage",
+                    "value": gap_coverage,
+                    "value_display": gap_coverage
+                },
+                {
+                    "key": "original_vehicle_selling_price",
+                    "key_display": "Original Vehicle Selling Price",
+                    "value": vehicle_sum_insured,
+                    "value_display": vehicle_sum_insured
+                },
+
             ]
         }
-
         vehicle_nickname = req.user.psmbruid + "-" + veh_make + "-" + veh_model + "-" + veh_year;
         vehicle_name = veh_chassis;
     }
