@@ -310,7 +310,7 @@ const i2go_payment_history = {
 
 const i2go_upcoming_payment = {
     type: "GET",
-    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}"
+    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}&policies={{policy_number}}"
 }
 
 const i2go_policy_cancellation = {
