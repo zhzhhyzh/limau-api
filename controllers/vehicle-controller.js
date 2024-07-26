@@ -4294,6 +4294,29 @@ exports.create_endorsement = async (req, res) => {
         return returnError(req, 500, "UNEXPECTEDERROR", res);
       });
   } else if (type == "POAM") {
+    // Validate Car Registration Card Document
+    let reg_card = req.body.registration_card ? req.body.registration_card : "";
+    let card_doc = "";
+    if (!reg_card || _.isEmpty('' + reg_card)) return returnError(req, 400, { registration_card: "FIELDISREQUIRED" }, res);
+    else {
+      // Find Document
+      card_doc = await psdocmas.findOne({
+        where: {
+          psdocfnm: reg_card
+        }, raw: true
+      });
+      if (!card_doc) {
+        return returnError(req, 400, { registration_card: "INVALIDDATAVALUE" }, res);
+      }
+    }
+
+    // Attach ID
+    let upload_reg_card = await upload_document(card_doc, policy.self.href).catch(err => { return false });
+    if (!upload_reg_card) {
+      console.log("Failed to upload ID Document")
+      return returnError(req, 500, "UNEXPECTEDERROR", res);
+    }
+
     draft_option.attributes.push({
       key: "mta_type",
       key_display: "MTA Type",
@@ -4560,7 +4583,7 @@ exports.create_endorsement = async (req, res) => {
   else
     return returnSuccess(
       200,
-      { order_id: draft.endorsedIncompleteOrder.id },
+      { order_id: draft && draft.endorsedIncompleteOrder && draft.endorsedIncompleteOrder.id ? draft.endorsedIncompleteOrder.id : "" },
       res
     );
 };
