@@ -50,89 +50,102 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
     if (!claimInfo || _.isEmpty(claimInfo) || claimInfo.length == 0)
       return resolve(false);
     else {
-      let claimHistoryArr = claimInfo[0].extraData.statusHistory || [];
-      let completeArr = [];
-      if (claimHistoryArr.length > 0) {
-        for (var i = 0; i < claimHistoryArr.length; i++) {
-          let claimArrObj = claimHistoryArr[i];
+      let finalResult = [];
+      for (var i = 0; i < claimInfo.length; i++) {
+        let claimObj = claimInfo[i];
+        let claimHistoryArr = claimObj.extraData.statusHistory || [];
+        let completeArr = [];
+        if (claimHistoryArr.length > 0) {
+          for (var i = 0; i < claimHistoryArr.length; i++) {
+            let claimArrObj = claimHistoryArr[i];
 
-          if (claimArrObj.status == "Incoming") {
-            completeArr.push({
-              status: claimArrObj.status,
-              code: "submitted",
-              date: claimArrObj.updatedAt
-            })
-          } else if (claimArrObj.status == "In Progress") {
-            completeArr.push({
-              status: claimArrObj.status,
-              code: "processing",
-              date: claimArrObj.updatedAt
-            })
-          } else if (claimArrObj.status == "Approved") {
-            completeArr.push({
-              status: claimArrObj.status,
-              code: "approved",
-              date: claimArrObj.updatedAt
-            })
-          } else if (claimArrObj.status == "Closed") {
-            completeArr.push({
-              status: claimArrObj.status,
-              code: "closed",
-              date: claimArrObj.updatedAt
-            })
-          } else if (claimArrObj.status == "Re-open") {
-            completeArr.push({
-              status: "Re-open",
-              code: "reopened",
-              date: claimArrObj.updatedAt
-            })
+            if (claimArrObj.status == "Incoming") {
+              completeArr.push({
+                status: claimArrObj.status,
+                code: "submitted",
+                date: claimArrObj.updatedAt
+              })
+            } else if (claimArrObj.status == "In Progress") {
+              completeArr.push({
+                status: claimArrObj.status,
+                code: "processing",
+                date: claimArrObj.updatedAt
+              })
+            } else if (claimArrObj.status == "Approved") {
+              completeArr.push({
+                status: claimArrObj.status,
+                code: "approved",
+                date: claimArrObj.updatedAt
+              })
+            } else if (claimArrObj.status == "Closed") {
+              completeArr.push({
+                status: claimArrObj.status,
+                code: "closed",
+                date: claimArrObj.updatedAt
+              })
+            } else if (claimArrObj.status == "Re-open") {
+              completeArr.push({
+                status: "Re-open",
+                code: "reopened",
+                date: claimArrObj.updatedAt
+              })
+            }
           }
+        } else {
+          completeArr = [{
+            status: "Incoming",
+            code: "submitted",
+            date: ""
+          }, {
+            status: "In Progress",
+            code: "processing",
+            date: ""
+          }, {
+            status: "Decision",
+            code: "decision",
+            date: ""
+          }];
         }
-      } else {
-        completeArr = [{
-          status: "Incoming",
-          code: "submitted",
-          date: ""
-        }, {
-          status: "In Progress",
-          code: "processing",
-          date: ""
-        }, {
-          status: "Decision",
-          code: "decision",
-          date: ""
-        }];
-      }
 
-      if (completeArr.length = 1) {
-        completeArr.push({
-          status: "In Progress",
-          code: "processing",
-          date: ""
-        });
-        completeArr.push({
-          status: "Decision",
-          code: "decision",
-          date: ""
-        });
-      } else if (completeArr.length = 2) {
-        completeArr.push({
-          status: "Decision",
-          code: "decision",
-          date: ""
-        });
-      }
+        if (completeArr.length = 1) {
+          completeArr.push({
+            status: "In Progress",
+            code: "processing",
+            date: ""
+          });
+          completeArr.push({
+            status: "Decision",
+            code: "decision",
+            date: ""
+          });
+        } else if (completeArr.length = 2) {
+          completeArr.push({
+            status: "Decision",
+            code: "decision",
+            date: ""
+          });
+        }
 
-      let claim_type_desc = "";
-      let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
-      ddl_url = ddl_url.replace("{{key}}", claimInfo[0].extraData.claimType);
-      let ddl = await common.getAPI(ddl_url, {}, headers_i2go, member_id, "C").catch(err => {
-        console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-        return { ddl: [] };
-      });
+        let claim_type_desc = "";
+        let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
+        ddl_url = ddl_url.replace("{{key}}", claimObj.extraData.claimType);
+        let ddl = await common.getAPI(ddl_url, {}, headers_i2go, member_id, "C").catch(err => {
+          console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+          return { ddl: [] };
+        });
 
-      if (ddl && ddl.length == 1) {
-        claim_type_desc = ddl[0].value;
+        if (ddl && ddl.length == 1) {
+          claim_type_desc = ddl[0].value;
+        }
+
+        finalResult.push({
+          claimNumber: claimObj.number,
+          claimStatus: claimObj.status,
+          incidentDate: claimObj.incidentDate,
+          incidentType: claimObj.extraData.claimType,
+          incidentTypeDesc: claim_type_desc || "",
+          claimStatusHistory: completeArr,
+        })
       }
 
       //Retrieve Hotline number
@@ -148,15 +161,7 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
         console.log(err);
       });
 
-      return resolve({
-        claimNumber: claimInfo[0].number,
-        claimStatus: claimInfo[0].status,
-        incidentDate: claimInfo[0].incidentDate,
-        incidentType: claimInfo[0].extraData.claimType,
-        incidentTypeDesc: claim_type_desc || "",
-        claimStatusHistory: completeArr,
-        hotline: hotline_number
-      });
+      return resolve({ data: finalResult , hotline: hotline_number});
     }
   });
 }
