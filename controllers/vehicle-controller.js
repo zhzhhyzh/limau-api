@@ -3782,7 +3782,7 @@ exports.create_endorsement = async (req, res) => {
     );
 
     let incompleteOrder = await common
-      .getAPI(incomplete_url, {}, headers_i2go, caller, "C")
+      .getAPI(incomplete_url, {}, headers_i2go, req.user.psmbruid, "C")
       .catch((err) => {
         console.log("Get Incomplete Order Error", err);
         return "";
@@ -4148,55 +4148,42 @@ exports.create_endorsement = async (req, res) => {
       } else return returnError(req, 400, { gap: "INVALIDDATAVALUE" }, res);
     } else if (peril_type == "windscreen") {
       // Windscreen
-      if (!windscreen || _.isEmpty(windscreen))
-        return returnError(req, 400, { windscreen: "FIELDISREQUIRED" }, res);
-      if (windscreen == "Y") {
-        if (!windscreen_sum_insured || _.isEmpty("" + windscreen_sum_insured))
+      if (!windscreen_sum_insured || _.isEmpty("" + windscreen_sum_insured))
+        return returnError(
+          req,
+          400,
+          { windscreen_sum_insured: "FIELDISREQUIRED" },
+          res
+        );
+      else {
+        let minimum_sum_amount = await check_peril_exist(
+          additional_items,
+          peril_type,
+          true
+        );
+        minimum_sum_amount = minimum_sum_amount.windscreen_sum_insured.data;
+        if (windscreen_sum_insured < minimum_sum_amount)
           return returnError(
             req,
             400,
-            { windscreen_sum_insured: "FIELDISREQUIRED" },
+            { windscreen_sum_insured: "INVALIDDATAVALUE" },
             res
           );
-        else {
-          let minimum_sum_amount = await check_peril_exist(
-            additional_items,
-            peril_type,
-            true
-          );
-          minimum_sum_amount = minimum_sum_amount.windscreen_sum_insured.data;
-          if (windscreen_sum_insured < minimum_sum_amount)
-            return returnError(
-              req,
-              400,
-              { windscreen_sum_insured: "INVALIDDATAVALUE" },
-              res
-            );
-        }
-        attributes = await updVehicle_field(
-          attributes,
-          "windscreen",
-          "Windscreen",
-          true,
-          "Yes"
-        );
-        attributes = await updVehicle_field(
-          attributes,
-          "windscreen_sum_insured",
-          "Windscreen Sum Insured",
-          windscreen_sum_insured,
-          windscreen_sum_insured
-        );
-      } else if (windscreen == "N") {
-        attributes = await updVehicle_field(
-          attributes,
-          "windscreen",
-          "Windscreen",
-          false,
-          "No"
-        );
-      } else
-        return returnError(req, 400, { windscreen: "INVALIDDATAVALUE" }, res);
+      }
+      attributes = await updVehicle_field(
+        attributes,
+        "windscreen",
+        "Windscreen",
+        true,
+        "Yes"
+      );
+      attributes = await updVehicle_field(
+        attributes,
+        "windscreen_sum_insured",
+        "Windscreen Sum Insured",
+        windscreen_sum_insured,
+        windscreen_sum_insured
+      );
     } else if (peril_type == "flood"
       || peril_type == "special_perils"
       || peril_type == "ice_bundled_benefits"
@@ -4315,8 +4302,7 @@ exports.create_endorsement = async (req, res) => {
     });
 
     // Update Policy Holder -- KIV
-    // Create Address -- KIV
-    // Update Address -- KIV
+
     // Update Vehicle
     let attributes = vehicle.attributes;
     let car_make = await getVehicle_field(attributes, "make");
@@ -4498,6 +4484,9 @@ exports.create_endorsement = async (req, res) => {
       value_display: dateDD + "-" + dateMM + "-" + dateYYYY,
     });
   } else if (type == "ICSI") {
+    let sum_insured = req.body.sum_insured ? req.body.sum_insured : 0;
+    if (!sum_insured || _.isEmpty('' + sum_insured)) return returnError(req, 400, { sum_insured: "INVALIDDATAVALUE" }, res);
+
     draft_option.attributes.push({
       "key": "mta_type",
       "key_display": "MTA Type",
@@ -4570,7 +4559,6 @@ exports.create_endorsement = async (req, res) => {
     return returnError(req, 500, "UNEXPECTEDERROR", res);
   else
     return returnSuccess(
-      req,
       200,
       { order_id: draft.endorsedIncompleteOrder.id },
       res
@@ -4646,17 +4634,18 @@ exports.list_policy = async (req, res) => {
     });
 
     // Check Claim Status
-    let claims = await claim_common.checkClaim(member.psmbruid, version_id, headers_i2go).catch(err => {
+    let claims = await claim_common.checkClaim(member.psmbruid, obj.version_id, headers_i2go).catch(err => {
       return false;
     });
 
-    if (claims) obj.claims = claims && claims.claimStatusHistory ? claims.claimStatusHistory : [];
+    if (claims) obj.claims = claims ? claims : [];
     else obj.claims = [];
 
     formatted.push({
       order_type: obj.type,
       order_id: obj.order_id,
       vehicle_id: obj.vehicle_id,
+      veh_id: obj.vehicle_id,
       version_id: obj.version_id,
       veh_no: veh_no,
       psvehcpl: veh_no,
@@ -5852,6 +5841,7 @@ exports.policy_detail = async (req, res) => {
           // Get Upcoming Payment
           let upcoming_payment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upcoming_payment.url;
           upcoming_payment_url = upcoming_payment_url.replace("{{user}}", member.psmbrpid);
+          upcoming_payment_url = upcoming_payment_url.replace("{{policy_number}}", vehicle.policy_number);
 
           let upcoming_payment = await common.getAPI(upcoming_payment_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
             console.log(
@@ -6287,6 +6277,7 @@ function upload_document(document, attached_to) {
     }
   })
 }
+
 async function vehicle_mapping(veh_attr) {
   return new Promise((resolve, reject) => {
     try {

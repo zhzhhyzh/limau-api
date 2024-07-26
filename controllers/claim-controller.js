@@ -530,7 +530,6 @@ exports.check_incident_type = async (req, res) => {
     return returnError(req, 500, "NORECORDFOUND", res);
   else {
     let resultObj = {};
-    console.log("claiminfo>>>", claimInfo)
 
     let claimInfoObj = claimInfo[0];
     resultObj = {
@@ -539,6 +538,7 @@ exports.check_incident_type = async (req, res) => {
       incidentDate: claimInfoObj.incidentDate,
       incidentType: claimInfoObj.extraData.claimType,
       isWindscreen: claimInfoObj.extraData.claimType == "WINDSCREEN" ? true : false,
+      isTheft: claimInfoObj.extraData.claimType == "THEFT" ? true : false,
       isApproved: claimInfoObj.status == "Approved" ? true : false,
       carMake: ""
     };
