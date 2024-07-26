@@ -4661,7 +4661,7 @@ exports.list_policy = async (req, res) => {
       return false;
     });
 
-    if (claims) obj.claims = claims ? claims : [];
+    if (claims) obj.claims = claims && claims.data? claims.data : [];
     else obj.claims = [];
 
     formatted.push({
