@@ -329,7 +329,7 @@ exports.list_vehicles_new = async (req, res) => {
         let order_id = "";
         let vehicle_obj = {};
 
-        let policy = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, true, req.user.psmbruid).catch(err => {
+        let policy = await vehicle_common.get_policy_information(headers_i2go, obj.version_id, true, true, true, req.user.psmbruid).catch(err => {
           return "";
         });
 
@@ -3669,7 +3669,6 @@ exports.create_endorsement = async (req, res) => {
   let end_date = req.body.end_date ? req.body.end_date : "";
 
   // Address Information
-  let address_type = req.body.address_type ? req.body.address_type : "";
   let address_line1 = req.body.address_line1 ? req.body.address_line1 : "";
   let address_unit_no = req.body.address_unit_no
     ? req.body.address_unit_no
@@ -3685,6 +3684,9 @@ exports.create_endorsement = async (req, res) => {
   let address_country = req.body.address_country
     ? req.body.address_country
     : "";
+
+  // Policy Holder Information
+  let holder_name = req.body.holder_name ? req.body.holder_name : "";
 
   // Profile Information
   let gender = req.body.gender ? req.body.gender : "";
@@ -3753,6 +3755,7 @@ exports.create_endorsement = async (req, res) => {
   let policy_id = policy.policy.self.id;
   let vehicle = policy.items[0];
   let customer_id = policy.policy.holder.id;
+  let customer_href = policy.policy.holder.href;
 
   // Check Existing Draft
   let get_draft_url =
@@ -4548,6 +4551,128 @@ exports.create_endorsement = async (req, res) => {
         );
         return returnError(req, 500, "UNEXPECTEDERROR", res);
       });
+  } else if (type == 'PHAM') {
+    // Get Address
+    let get_address_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_listAddress.url;
+    get_address_path = get_address_path.replace("{{user}}", customer_id);
+    let address = await common.getAPI(get_address_path, "", headers_i2go, req.user.psmbruid, "C", true).catch(err => {
+      console.log(
+        "Get Policy Holder Address Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
+      return "";
+    });
+
+    // Update Address
+    let update_address_path = "";
+    let update_address_type = "";
+    let update_address = {};
+    if (address_line1 && !_.isEmpty(address_line1)) {
+      update_address.businessPartner = customer_href;
+      update_address.isDefault = true;
+      update_address.types = ["ADDR"];
+      update_address.details.line1 = address_line1;
+      update_address.details.unit_number = address_unit_no || "";
+      update_address.details.building = address_building || "";
+      update_address.details.city = address_city || "";
+      update_address.details.postalCode = address_postal_code || "";
+      update_address.details.state = address_state || "";
+      update_address.details.country = address_country || "";
+    }
+
+    if (!address) {
+      // Create Address
+      update_address_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_addAddress.url;
+      update_address_type = "P";
+    } else {
+      // Patch Address
+      update_address_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_updAddress.url;
+      update_address_path = update_address_path.replace("{{addressID}}", address[0].self.id);
+      update_address_type = "U";
+    }
+
+    await common.postAPI(update_address_path, update_address, headers_i2go, req.user.psmbruid, "C", update_address_type).catch(err => {
+      console.log(
+        "Patch Policy Holder Address Error",
+        err && err.response
+          ? err.response.data
+            ? err.response.data
+            : err.response
+          : err
+      );
+      return returnError(req, 500, "UNEXPECTEDERROR", res);
+    })
+
+    if (holder_name && !_.isEmpty('' + holder_name)) {
+      // Validate ID Card Document (SSM Document, IC Document, Passport Document)
+      let id_document = req.body.id_document ? req.body.id_document : "";
+      let id_doc = "";
+      if (!id_document || _.isEmpty('' + id_document)) return returnError(req, 400, { registration_card: "FIELDISREQUIRED" }, res);
+      else {
+        // Find Document
+        id_doc = await psdocmas.findOne({
+          where: {
+            psdocfnm: id_document
+          }, raw: true
+        });
+        if (!id_doc) {
+          return returnError(req, 400, { id_document: "INVALIDDATAVALUE" }, res);
+        }
+      }
+
+      // Attach ID
+      let upload_reg_card = await upload_document(card_doc, policy.self.href).catch(err => { return false });
+      if (!upload_reg_card) {
+        console.log("Failed to upload ID Document")
+        return returnError(req, 500, "UNEXPECTEDERROR", res);
+      }
+
+      // Update Policy Holder
+      let update_holder = {
+        fullName: req.body.holder_name
+      }
+
+      // Format Patch Policy Holder Path
+      let patch_vehicle_path =
+        process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_patchUser.url;
+      patch_vehicle_path = patch_vehicle_path.replace(
+        "{{user}}",
+        customer_id
+      );
+
+      // Trigger Patch Policy Holder
+      await common
+        .postAPI(
+          patch_vehicle_path,
+          update_holder,
+          headers_i2go,
+          req.user.psmbruid,
+          "C",
+          "A"
+        )
+        .catch((err) => {
+          console.log(
+            "Patch Policy Holder Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
+          return returnError(req, 500, "UNEXPECTEDERROR", res);
+        });
+    }
+
+    draft_option.attributes.push({
+      key: "mta_type",
+      key_display: "MTA Type",
+      value: "policy_amendments",
+      value_display: "Policy Amendments",
+    });
   }
   else return returnError(req, 400, { type: "INVALIDDATAVALUE" }, res);
 

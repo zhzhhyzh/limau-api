@@ -5701,7 +5701,7 @@ exports.gen_quotation = async (req, res) => {
 }
 
 exports.topup = async (req, res) => {
-    let version_id = req.body.version_id ? req.body.version_id : "";
+    let version_id = req.query.version_id ? req.query.version_id : "";
     if (!version_id || _.isEmpty(version_id)) return returnError(req, 400, { version_id: "FIELDISREQUIRED" }, res);
 
     let member = await psmbrprf.findOne({
@@ -5717,7 +5717,7 @@ exports.topup = async (req, res) => {
     }
 
     // Get Policy Information
-    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, false, req.user.psmbruid);
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, true, req.user.psmbruid);
     if (!policy_information || _.isEmpty(policy_information)) return returnError(req, 500, "NORECORDFOUND", res);
 
     let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
@@ -5734,7 +5734,6 @@ exports.topup = async (req, res) => {
             return returnError(req, 500, "UNEXPECTEDERROR", res);
         }
     })
-
 }
 
 exports.extension = async (req, res) => {

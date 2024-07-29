@@ -43,9 +43,19 @@ const i2go_createUser = {
     url: "/api/v3/business-partner-service/business-partners/"
 }
 
+const i2go_listAddress = {
+    type: "GET",
+    url: "/api/v3/business-partner-service/addresses?businessPartnerId={{user}}}"
+}
+
 const i2go_addAddress = {
     type: "POST",
     url: "/api/v3/business-partner-service/addresses/"
+}
+
+const i2go_updAddress = {
+    type: "PATCH",
+    url: "/api/v3/business-partner-service/addresses/{{addressID}}"
 }
 
 const i2go_login = {
@@ -408,7 +418,9 @@ module.exports = {
     i2go_getUserByEmail,
     i2go_patchUser,
     i2go_createUser,
+    i2go_listAddress,
     i2go_addAddress,
+    i2go_updAddress,
     i2go_login,
     i2go_vehicle_list,
     i2go_vehicle_detail,
