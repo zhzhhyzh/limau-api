@@ -4661,8 +4661,14 @@ exports.list_policy = async (req, res) => {
       return false;
     });
 
-    if (claims) obj.claims = claims && claims.data? claims.data : [];
-    else obj.claims = [];
+    if (claims) {
+      obj.claims = claims && claims.data ? claims.data : [];
+      obj.hotline = claims && claims.hotline ? claims.hotline : "";
+    }
+    else {
+      obj.claims = [];
+      obj.hotline = "";
+    }
 
     formatted.push({
       order_type: obj.type,
@@ -4684,7 +4690,8 @@ exports.list_policy = async (req, res) => {
       start_date: obj.policy_start,
       end_date: obj.policy_end,
       policy_number: obj.number,
-      claim: obj.claims
+      claim: obj.claims,
+      hotline: obj.hotline
     });
   }
 
