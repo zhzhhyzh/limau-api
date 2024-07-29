@@ -30,6 +30,19 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
     //   Authorization: "i2go-id " + member.psmbrptk,
     // };
 
+    //Retrieve Hotline number
+    let hotline_number = "";
+    await pssyspar.findOne({
+      raw: true,
+      attributes: ['psclmcnt']
+    }).then(async syspar => {
+      if (syspar) {
+        hotline_number = syspar.psclmcnt;
+      }
+    }).catch(err => {
+      console.log(err);
+    });
+
     let get_claim_url =
       process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_with_policyversionid.url;
     get_claim_url = get_claim_url.replace("{{policyversionid}}", policyVersionId);
@@ -48,7 +61,7 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
         return reject('I2GOCLAIMERROR');
       });
     if (!claimInfo || _.isEmpty(claimInfo) || claimInfo.length == 0)
-      return resolve(false);
+      return resolve({ data: [], hotline: hotline_number });
     else {
       let finalResult = [];
       for (var i = 0; i < claimInfo.length; i++) {
@@ -148,20 +161,7 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
         })
       }
 
-      //Retrieve Hotline number
-      let hotline_number = "";
-      await pssyspar.findOne({
-        raw: true,
-        attributes: ['psclmcnt']
-      }).then(async syspar => {
-        if (syspar) {
-          hotline_number = syspar.psclmcnt;
-        }
-      }).catch(err => {
-        console.log(err);
-      });
-
-      return resolve({ data: finalResult , hotline: hotline_number});
+      return resolve({ data: finalResult, hotline: hotline_number });
     }
   });
 }
