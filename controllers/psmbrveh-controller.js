@@ -5701,8 +5701,8 @@ exports.gen_quotation = async (req, res) => {
 }
 
 exports.topup = async (req, res) => {
-    let order_id = req.body.order_id ? req.body.order_id : "";
-    if (!order_id || _.isEmpty(order_id)) return returnError(req, 400, { order_id: "FIELDISREQUIRED" }, res);
+    let version_id = req.body.version_id ? req.body.version_id : "";
+    if (!version_id || _.isEmpty(version_id)) return returnError(req, 400, { version_id: "FIELDISREQUIRED" }, res);
 
     let member = await psmbrprf.findOne({
         where: {
@@ -5716,27 +5716,25 @@ exports.topup = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
-    let vehicle = await psmbrveh.findOne({
-        where: {
-            psmbriid: order_id
-        }, raw: true
-    });
-    if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
-    else {
-        let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
-        topup_url = topup_url.replace("{{incompleteOrderID}}", order_id);
+    // Get Policy Information
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, false, req.user.psmbruid);
+    if (!policy_information || _.isEmpty(policy_information)) return returnError(req, 500, "NORECORDFOUND", res);
 
-        await common.getAPI(topup_url, {}, headers_i2go, req.user.psmbruid, "C", false).then((resp) => {
-            return returnSuccess(200, resp, res);
-        }).catch(err => {
-            console.log("i2go Topup Error", err && err.response ? err.response.data ? err.response.data.message ? err.response.data.message : err.response.data : err.response : err);
-            if (err.response.data.message == "This quotation has already been paid." || err.response.data.message == "This quotation is not eligible for Topup!") {
-                return returnError(req, 500, "INVALIDQUOT", res);
-            } else {
-                return returnError(req, 500, "UNEXPECTEDERROR", res);
-            }
-        })
-    }
+    let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
+    topup_url = topup_url.replace("{{incompleteOrderID}}", policy_information.order.self.id);
+
+    await common.getAPI(topup_url, {}, headers_i2go, req.user.psmbruid, "C", false).then((resp) => {
+        console.log(resp);
+        return returnSuccess(200, resp, res);
+    }).catch(err => {
+        console.log("i2go Topup Error", err && err.response ? err.response.data ? err.response.data.message ? err.response.data.message : err.response.data : err.response : err);
+        if (err.response.data.message == "This quotation has already been paid." || err.response.data.message == "This quotation is not eligible for Topup!") {
+            return returnError(req, 500, "INVALIDQUOT", res);
+        } else {
+            return returnError(req, 500, "UNEXPECTEDERROR", res);
+        }
+    })
+
 }
 
 exports.extension = async (req, res) => {
