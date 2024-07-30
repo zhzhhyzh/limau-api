@@ -2290,8 +2290,10 @@ exports.view_vehicle_new = async (req, res) => {
   };
 
   let policies = [];
-  let vehicle_obj = {};
+  let vehicle_obj = "";
   let quotations = [];
+  let vehicle = {};
+
   for (var i = 0; i < id.length; i++) {
     let obj = id[i];
 
@@ -2327,9 +2329,16 @@ exports.view_vehicle_new = async (req, res) => {
     } else version_id = obj.version_id;
 
     // Get Policy Information
-    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, !vehicle_obj || _.isEmpty('' + vehicle_obj) ? true : false, req.user.psmbruid).catch(err => {
-      return "";
-    });
+    let policy_information = "";
+
+    if (!vehicle_obj || _.isEmpty('' + vehicle_obj))
+      policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, true, req.user.psmbruid).catch(err => {
+        return "";
+      });
+    else
+      policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, true, req.user.psmbruid).catch(err => {
+        return "";
+      });
 
     if (!policy_information || _.isEmpty(policy_information)) continue;
 
@@ -2403,19 +2412,20 @@ exports.view_vehicle_new = async (req, res) => {
     }
 
     if (vehicle_obj && !_.isEmpty(vehicle_obj)) {
+      let new_vehicle = { ...vehicle };
       // Policy Information
       if (quotation && !_.isEmpty(quotation)) {
-        vehicle.auto_debit = await getVehicle_field(quotation.attributes, "auto_debit");
-      } else vehicle.auto_debit = "N"
-      vehicle.sum_insured = await format_decimalToFixed(
+        new_vehicle.auto_debit = await getVehicle_field(quotation.attributes, "auto_debit");
+      } else new_vehicle.auto_debit = "N"
+      new_vehicle.sum_insured = await format_decimalToFixed(
         await getVehicle_field(vehicle_obj.attributes, "sum_insured_adjusted")
       );
 
-      vehicle.insured_date = policy_information.startDate;
-      vehicle.expired_date = policy_information.endDate;
-      vehicle.policy_number = policy.number;
-      vehicle.status = policy.status == 'Active' ? "C" : "I";
-      vehicle.status_desc = policy.status;
+      new_vehicle.insured_date = policy_information.startDate;
+      new_vehicle.expired_date = policy_information.endDate;
+      new_vehicle.policy_number = policy.number;
+      new_vehicle.status = policy.status == 'Active' ? "C" : "I";
+      new_vehicle.status_desc = policy.status;
 
       // Get Vehicle Pricing Information
       //if (policy.recurrenceScheme == "Monthly") {
@@ -2428,14 +2438,14 @@ exports.view_vehicle_new = async (req, res) => {
           vehicle_pricing.payable
         );
 
-        vehicle.premium = premium;
-        vehicle.payment_mode = policy.recurrenceScheme;
+        new_vehicle.premium = premium;
+        new_vehicle.payment_mode = policy.recurrenceScheme;
         if (policy.recurrenceScheme == 'Yearly') {
-          vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.totalPayable);
-          vehicle.payment_balance = "0.00";
-          vehicle.next_payment = "";
+          new_vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.totalPayable);
+          new_vehicle.payment_balance = "0.00";
+          new_vehicle.next_payment = "";
         } else {
-          vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.firstMonth);
+          new_vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.firstMonth);
 
           // Get Upcoming Payment
           let upcoming_payment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_upcoming_payment.url;
@@ -2458,28 +2468,28 @@ exports.view_vehicle_new = async (req, res) => {
             let remaining_term = parseInt(upcoming_payment.remaining_term);
             let remaining_balance = parseFloat(upcoming_payment.amount) * parseInt(upcoming_payment.remaining_term);
 
-            vehicle.payment_balance = remaining_balance;
-            vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
-            vehicle.terms = _.padStart(12 - remaining_term, 2, '0') + "/12";
+            new_vehicle.payment_balance = remaining_balance;
+            new_vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
+            new_vehicle.terms = _.padStart(12 - remaining_term, 2, '0') + "/12";
           } else {
-            vehicle.payment_balance = "0.00";
-            vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
-            vehicle.terms = "01/12";
+            new_vehicle.payment_balance = "0.00";
+            new_vehicle.next_payment = await common.formatDate(new Date(), '-', "YMD");
+            new_vehicle.terms = "01/12";
           }
         }
       } else {
-        vehicle.premium = "0.00";
-        vehicle.third_party = "0.00";
-        vehicle.odft = "0.00";
+        new_vehicle.premium = "0.00";
+        new_vehicle.third_party = "0.00";
+        new_vehicle.odft = "0.00";
       }
 
       // Get Referred Risk
       if (quotation.status == 'Referral' && policy.referral.length > 0) {
-        vehicle.referred = true;
-        vehicle.referred_reason = policy.referral[0].reason;
+        new_vehicle.referred = true;
+        new_vehicle.referred_reason = policy.referral[0].reason;
       } else {
-        vehicle.referred = false;
-        vehicle.referred_reason = "";
+        new_vehicle.referred = false;
+        new_vehicle.referred_reason = "";
       }
 
       // Format Benefits
@@ -2536,7 +2546,7 @@ exports.view_vehicle_new = async (req, res) => {
       else policy_benefits.ice_bundled_benefits = "";
       if (windscreen) policy_benefits.windscreen = await format_decimalToFixed(windscreen_sum_insured);
       else policy_benefits.windscreen = "0.00";
-      if (special_perils) policy_benefits.special_perils = vehicle.sum_insured;
+      if (special_perils) policy_benefits.special_perils = new_vehicle.sum_insured;
       if (gap) policy_benefits.gap_sum_insured = await format_decimalToFixed(gap_sum_insured);
       if (rsa_unlimited) policy_benefits.roadside_assistance_unlimited = "UNLIMITED";
       if (motorist_personal_accident) policy_benefits.motorist_personal_accident = await format_decimalToFixed(20000);
@@ -2574,27 +2584,28 @@ exports.view_vehicle_new = async (req, res) => {
             : "0",
       };
 
-      vehicle.benefits = benefits;
-      vehicle.policy_benefits = policy_benefits;
-      vehicle.order_id = order_id;
+      new_vehicle.benefits = benefits;
+      new_vehicle.policy_benefits = policy_benefits;
+      new_vehicle.order_id = order_id;
 
       if (quotation_start && !_.isEmpty(quotation_start)) {
-        vehicle.veh_from_date = quotation_start;
-        vehicle.veh_to_date = quotation_end;
+        new_vehicle.veh_from_date = quotation_start;
+        new_vehicle.veh_to_date = quotation_end;
       } else {
-        vehicle.veh_from_date = vehicle.insured_date;
-        vehicle.veh_to_date = vehicle.expired_date;
+        new_vehicle.veh_from_date = new_vehicle.insured_date;
+        new_vehicle.veh_to_date = new_vehicle.expired_date;
       }
 
       // Check Claim Status
       let claims = await claim_common.checkClaim(member.psmbruid, version_id, headers_i2go).catch(err => {
+
         return false;
       });
 
-      if (claims) vehicle.claims = claims && claims.claimStatusHistory ? claims.claimStatusHistory : [];
-      else vehicle.claims = [];
+      if (claims) new_vehicle.claims = claims && claims.data ? claims.data : [];
+      else new_vehicle.claims = [];
 
-      policies.push(vehicle);
+      policies.push(new_vehicle);
     } else continue;
   }
 
