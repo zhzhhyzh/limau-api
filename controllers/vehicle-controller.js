@@ -2293,7 +2293,7 @@ exports.view_vehicle_new = async (req, res) => {
   let vehicle_obj = "";
   let quotations = [];
   let vehicle = {};
-
+  let current_type = "";
   for (var i = 0; i < id.length; i++) {
     let obj = id[i];
 
@@ -2301,8 +2301,14 @@ exports.view_vehicle_new = async (req, res) => {
     let quotation_end = "";
     let version_id = obj.version_id;
     let order_id = obj.order_id;
+    if (i == 0 && version_id && !_.isEmpty('' + version_id) && current_type == "") current_type = "P";
+    else if (i == 0 && order_id && !_.isEmpty('' + order_id) && current_type == "") current_type = 'Q';
+
     if ((!version_id || _.isEmpty('' + version_id)) && (!order_id || _.isEmpty('' + order_id))) continue;
-    if (version_id && !_.isEmpty('' + version_id) && order_id && !_.isEmpty('' + order_id)) quotations.push(order_id);
+    if (current_type == 'P' && order_id && !_.isEmpty('' + order_id)) {
+      quotations.push(order_id);
+      continue;
+    }
 
     if (!version_id || _.isEmpty('' + version_id)) {
       // Get Policy Version by Quotation
@@ -2421,8 +2427,8 @@ exports.view_vehicle_new = async (req, res) => {
         await getVehicle_field(vehicle_obj.attributes, "sum_insured_adjusted")
       );
 
-      new_vehicle.insured_date = policy_information.startDate;
-      new_vehicle.expired_date = policy_information.endDate;
+      new_vehicle.insured_date = policy_information.version.startDate;
+      new_vehicle.expired_date = policy_information.version.endDate;
       new_vehicle.policy_number = policy.number;
       new_vehicle.status = policy.status == 'Active' ? "C" : "I";
       new_vehicle.status_desc = policy.status;
@@ -2609,8 +2615,252 @@ exports.view_vehicle_new = async (req, res) => {
     } else continue;
   }
 
-  return returnSuccess(200, { data: policies }, res);
+  return returnSuccess(200, { data: policies, quotations }, res);
 };
+
+exports.list_partners = async (req, res) => {
+  let version_id = req.query.version_id ? req.query.version_id : "";
+  if (!version_id || _.isEmpty('' + version_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
+
+  // Get Policy Information
+  let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, false, req.user.psmbruid).catch(err => {
+    console.log(
+      "Get Policy Information Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return "";
+  });
+  if (!policy_information || _.isEmpty(policy_information)) return returnSuccess(200, {
+    purchaser_id: "",
+    purchaser_name: "",
+    maindriver_id: "",
+    maindriver_name: "",
+    holder_id: "",
+    holder_name: ""
+  }, res);
+
+  // Get List of Related BPs
+  let bps_url =
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
+  bps_url = bps_url.replace("{{versionID}}", version_id);
+  bps_url = bps_url.replace("{{relationID}}", "");
+
+  let bps = await common.getAPI(
+    bps_url,
+    {},
+    headers_i2go,
+    req.user.psmbruid,
+    "C",
+    true
+  ).catch((err) => {
+    console.log(
+      "Get BPs Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return [];
+  });
+
+  let bp_arr = [];
+  for (var j = 0; j < bps.length; j++) {
+    let nickname = await psmbrdnm.findOne({
+      where: {
+        psmbruid: req.user.psmbruid,
+        psmdruid: bps[j].linkedBusinessPartner.self.id
+      }, raw: true
+    })
+
+    bp_arr.push({
+      bp_id: bps[j].linkedBusinessPartner.self.id,
+      bp_name: bps[j].linkedBusinessPartner.fullName,
+      relationship: bps[j].relationshipType.id,
+      nick_name: nickname ? nickname.psmbrnnm : ""
+    })
+  }
+
+  let get_relationship_types =
+    process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
+  get_relationship_types = get_relationship_types.replace("{{RELATION}}", "");
+
+  let relationships = await common.getAPI(
+    get_relationship_types,
+    {},
+    headers_i2go,
+    req.user.psmbruid,
+    "C",
+    true
+  ).catch((err) => {
+    console.log(
+      "Get Relationship Type Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return [];
+  });
+  let type_arr = [];
+  for (var j = 0; j < relationships.length; j++) {
+    type_arr.push({
+      id: relationships[j].self.id,
+      type: relationships[j].code,
+    });
+  }
+
+  let related_bp = bp_arr.map(bp => {
+    let matchedItem = type_arr.find(type => type.id === bp.relationship);
+    return matchedItem ? { ...bp, ...matchedItem } : bp;
+  });
+
+  let partner = {};
+
+  let purchaser = related_bp.filter(item => item.type === "PURCH");
+  purchaser = purchaser.length > 0 ? purchaser[0] : "";
+  if (purchaser && !_.isEmpty(purchaser)) {
+    partner.purchaser_id = purchaser.bp_id;
+    partner.purchaser_name = purchaser.bp_name;
+  } else {
+    partner.purchaser_id = "";
+    partner.purchaser_name = "";
+  }
+
+  let maindriver = related_bp.filter(item => item.type === "MAINDRV");
+  maindriver = maindriver.length > 0 ? maindriver[0] : "";
+  if (maindriver && !_.isEmpty(maindriver)) {
+    partner.maindriver_id = maindriver.bp_id;
+    partner.maindriver_name = maindriver.nick_name; //maindriver.bp_name;
+  } else {
+    partner.maindriver_id = "";
+    partner.maindriver_name = "";
+  }
+
+  // Get Policy Holder
+  let holder_id = policy.holder.id;
+  if (holder_id && !_.isEmpty(holder_id)) {
+    // Get Policy Holder Information
+    let holder_url =
+      process.env.I2GO_BASE_URL +
+      "" +
+      i2goConfig.i2go_driver_detail_specific.url;
+    holder_url = holder_url.replace("{{partnerID}}", holder_id);
+
+    let holder = await common
+      .getAPI(holder_url, {}, headers_i2go, req.user.psmbruid, "C", true)
+      .catch((err) => {
+        console.log(
+          "Get Holder Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return "";
+      });
+    if (holder && !_.isEmpty(holder)) {
+      partner.holder_id = holder_id;
+      partner.holder_name = holder.fullName;
+    } else {
+      partner.holder_id = holder_id;
+      partner.holder_name = "";
+    }
+  } else {
+    partner.holder_id = holder_id;
+    partner.holder_name = "";
+  }
+
+  return returnSuccess(200, partner, res);
+}
+
+exports.get_vehicle_image = async (req, res) => {
+  let version_id = req.query.version_id ? req.query.version_id : "";
+  if (!version_id || _.isEmpty('' + version_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
+
+  // Get Policy Information
+  let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, false, false, true, req.user.psmbruid).catch(err => {
+    console.log(
+      "Get Policy Information Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return "";
+  });
+
+  let vehicle = {};
+  if (!policy_information || _.isEmpty(policy_information)) {
+    vehicle = {
+      psvehfav: "N",
+      psvehclr: "BLK",
+      psvehact: "Y",
+      psvehbtp: "SDN",
+    }
+  }
+
+  // Get Vehicle Image
+  let veh_img = await psvehpar.findOne({
+    where: {
+      psbdytyp: vehicle.psvehbtp,
+      psbdyclr: vehicle.psvehclr,
+    },
+    raw: true,
+  });
+  if (!veh_img) {
+    veh_img = await psvehpar.findOne({
+      where: {
+        psbdytyp: vehicle.psvehbtp,
+        psbdyclr: "BLK",
+      },
+      raw: true,
+    });
+  }
+  if (veh_img) {
+    vehicle.image = veh_img.psdocfnm;
+    vehicle.image_url = await file_common.generateS3URL(veh_img.psdocfnm, false).catch(err => { return "" });
+    vehicle.color_codes = veh_img.psclrcde.split(",");
+    vehicle.color = veh_img.psbdyclr;
+  } else {
+    vehicle.image = "";
+  }
+
+  return returnSuccess(200, vehicle, res);
+}
 
 exports.get_pricing = async (req, res) => {
   let order_id = req.query.order_id ? req.query.order_id : "";
