@@ -2436,7 +2436,7 @@ exports.view_vehicle_new = async (req, res) => {
       // Get Vehicle Pricing Information
       //if (policy.recurrenceScheme == "Monthly") {
       let vehicle_pricing = await vehicle_common.get_quotation_pricing(headers_i2go, order_id);
-      if (policy.recurrenceScheme == 'Yearly') vehicle_pricing = vehicle_pricing.yearly;
+      if (policy_information.version.recurrenceScheme == 'Yearly') vehicle_pricing = vehicle_pricing.yearly;
       else vehicle_pricing = vehicle_pricing.monthly;
 
       if (vehicle_pricing && !_.isEmpty(vehicle_pricing)) {
@@ -2445,8 +2445,8 @@ exports.view_vehicle_new = async (req, res) => {
         );
 
         new_vehicle.premium = premium;
-        new_vehicle.payment_mode = policy.recurrenceScheme;
-        if (policy.recurrenceScheme == 'Yearly') {
+        new_vehicle.payment_mode = policy_information.version.recurrenceScheme;
+        if (policy_information.version.recurrenceScheme == 'Yearly') {
           new_vehicle.first_payment = await format_decimalToFixed(vehicle_pricing.totalPayable);
           new_vehicle.payment_balance = "0.00";
           new_vehicle.next_payment = "";
@@ -2756,7 +2756,7 @@ exports.list_partners = async (req, res) => {
   }
 
   // Get Policy Holder
-  let holder_id = policy.holder.id;
+  let holder_id = policy_information.policy.holder.id;
   if (holder_id && !_.isEmpty(holder_id)) {
     // Get Policy Holder Information
     let holder_url =
@@ -4709,6 +4709,7 @@ exports.create_endorsement = async (req, res) => {
       return returnError(req, 400, { peril_type: "INVALIDDATAVALUE" }, res);
     let attributes = vehicle.attributes;
 
+    let validate_documents = false;
     if (peril_type == "guaranteed_asset_protection") {
       // GAP
       if (!gap || _.isEmpty(gap))
@@ -4799,14 +4800,13 @@ exports.create_endorsement = async (req, res) => {
         windscreen_sum_insured
       );
 
-      // Validate Upload Document
-
+      validate_documents = true;
     } else if (peril_type == "flood"
       || peril_type == "special_perils"
       || peril_type == "ice_bundled_benefits"
       || peril_type == "roadside_assistance_unlimited"
       || peril_type == "motorist_personal_accident" || peril_type == "llp") {
-      // Validate Upload Document
+      validate_documents = true;
     } else if (peril_type == "roadtax") {
       // Road Tax
       if (!road_tax || _.isEmpty(road_tax))
@@ -4882,6 +4882,164 @@ exports.create_endorsement = async (req, res) => {
     } else
       return returnError(req, 400, { peril_type: "INVALIDDATAVALUE" }, res);
 
+    if (validate_documents) {
+      let errors = {};
+      let err_ind = false;
+
+      // Upload Document + Video (Optional)
+      let car_left = req.body.car_left_document ? req.body.car_left_document : "";
+      let car_left_doc = "";
+      if (!car_left || _.isEmpty('' + car_left)) {
+        err_ind = true;
+        errors.car_left_document = "FIELDISREQUIRED";
+      } else {
+        // Find Document
+        car_left_doc = await psdocmas.findOne({
+          where: {
+            psdocfnm: car_left
+          }, raw: true
+        });
+        if (!car_left_doc) {
+          err_ind = true;
+          errors.car_left_document = "INVALIDDATAVALUE";
+        }
+      }
+
+      let car_right = req.body.car_right_document ? req.body.car_right_document : "";
+      let car_right_doc = "";
+      if (!car_right || _.isEmpty('' + car_right)) {
+        err_ind = true;
+        errors.car_right_document = "FIELDISREQUIRED";
+      } else {
+        // Find Document
+        car_right_doc = await psdocmas.findOne({
+          where: {
+            psdocfnm: car_right
+          }, raw: true
+        });
+        if (!car_right_doc) {
+          err_ind = true;
+          errors.car_right_document = "INVALIDDATAVALUE";
+        }
+      }
+
+      let car_front = req.body.car_front_document ? req.body.car_front_document : "";
+      let car_front_doc = "";
+      if (!car_front || _.isEmpty('' + car_front)) {
+        err_ind = true;
+        errors.car_front_document = "FIELDISREQUIRED";
+      } else {
+        // Find Document
+        car_front_doc = await psdocmas.findOne({
+          where: {
+            psdocfnm: car_front
+          }, raw: true
+        });
+        if (!car_front_doc) {
+          err_ind = true;
+          errors.car_front_document = "INVALIDDATAVALUE";
+        }
+      }
+
+      let car_back = req.body.car_back_document ? req.body.car_back_document : "";
+      let car_back_doc = "";
+      if (!car_back || _.isEmpty('' + car_back)) {
+        err_ind = true;
+        errors.car_back_document = "FIELDISREQUIRED";
+      } else {
+        // Find Document
+        car_back_doc = await psdocmas.findOne({
+          where: {
+            psdocfnm: car_back
+          }, raw: true
+        });
+        if (!car_back_doc) {
+          err_ind = true;
+          errors.car_back_document = "INVALIDDATAVALUE";
+        }
+      }
+
+      let car_odometer = req.body.car_odometer_document ? req.body.car_odometer_document : "";
+      let car_odometer_doc = "";
+      if (!car_back || _.isEmpty('' + car_odometer)) {
+        err_ind = true;
+        errors.car_odometer_document = "FIELDISREQUIRED";
+      } else {
+        // Find Document
+        car_odometer_doc = await psdocmas.findOne({
+          where: {
+            psdocfnm: car_odometer
+          }, raw: true
+        });
+        if (!car_odometer_doc) {
+          err_ind = true;
+          errors.car_odometer_document = "INVALIDDATAVALUE";
+        }
+      }
+
+      let car_recording = req.body.car_recording_document ? req.body.car_recording_document : "";
+      let car_recording_doc = "";
+      if (car_back && !_.isEmpty('' + car_recording)) {
+        // Find Document
+        car_recording_doc = await psdocmas.findOne({
+          where: {
+            psdocfnm: car_recording
+          }, raw: true
+        });
+        if (!car_recording_doc) {
+          err_ind = true;
+          errors.car_recording_document = "INVALIDDATAVALUE";
+        }
+      }
+
+      if (err_ind) return returnError(req, 400, errors, res);
+
+      // Attach Document to I2Go Policy Version
+      // Attach Left Image
+      let upload_left = await upload_document(car_left_doc, policy.self.href, headers_i2go, req.user.psmbruid, "Car_Left").catch(err => { return false });
+      if (!upload_left) {
+        console.log("Failed to upload Car Left Image")
+        return returnError(req, 500, "UNEXPECTEDERROR", res);
+      }
+
+      // Attach Right Image
+      let upload_right = await upload_document(car_right_doc, policy.self.href, headers_i2go, req.user.psmbruid, "Car_Right").catch(err => { return false });
+      if (!upload_right) {
+        console.log("Failed to upload Car Left Image")
+        return returnError(req, 500, "UNEXPECTEDERROR", res);
+      }
+
+      // Attach Front Image
+      let upload_front = await upload_document(car_front_doc, policy.self.href, headers_i2go, req.user.psmbruid, "Car_Front").catch(err => { return false });
+      if (!upload_front) {
+        console.log("Failed to upload Car Front Image")
+        return returnError(req, 500, "UNEXPECTEDERROR", res);
+      }
+
+      // Attach Back Image
+      let upload_back = await upload_document(car_back_doc, policy.self.href, headers_i2go, req.user.psmbruid, "Car_Back").catch(err => { return false });
+      if (!upload_back) {
+        console.log("Failed to upload Car Back Image")
+        return returnError(req, 500, "UNEXPECTEDERROR", res);
+      }
+
+      // Attach Odometer Image
+      let upload_odometer = await upload_document(car_odometer_doc, policy.self.href, headers_i2go, req.user.psmbruid, "Car_Odometer").catch(err => { return false });
+      if (!upload_odometer) {
+        console.log("Failed to upload Car Odometer Image")
+        return returnError(req, 500, "UNEXPECTEDERROR", res);
+      }
+
+      if (car_recording_doc && !_.isEmpty('' + car_recording_doc)) {
+        // Attach Car Recording Image
+        let upload_recording = await upload_document(car_recording_doc, policy.self.href, headers_i2go, req.user.psmbruid, "Car_Recording").catch(err => { return false });
+        if (!upload_recording) {
+          console.log("Failed to upload Car Recording Image")
+          return returnError(req, 500, "UNEXPECTEDERROR", res);
+        }
+      }
+    }
+
     // Trigger Patch Vehicle
     let patch_vehicle_path =
       process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
@@ -4928,7 +5086,7 @@ exports.create_endorsement = async (req, res) => {
     }
 
     // Attach ID
-    let upload_reg_card = await upload_document(card_doc, policy.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
+    let upload_reg_card = await upload_document(card_doc, policy.self.href, headers_i2go, req.user.psmbruid, "ID_Document").catch(err => { return false });
     if (!upload_reg_card) {
       console.log("Failed to upload ID Document")
       return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -4940,8 +5098,6 @@ exports.create_endorsement = async (req, res) => {
       value: "policy_amendments",
       value_display: "Policy Amendments",
     });
-
-    // Update Policy Holder -- KIV
 
     // Update Vehicle
     let attributes = vehicle.attributes;
@@ -5241,7 +5397,7 @@ exports.create_endorsement = async (req, res) => {
       }
 
       // Attach ID
-      let upload_reg_card = await upload_document(id_doc, policy.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
+      let upload_reg_card = await upload_document(id_doc, policy.self.href, headers_i2go, req.user.psmbruid, "ID_Document").catch(err => { return false });
       if (!upload_reg_card) {
         console.log("Failed to upload ID Document")
         return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -5261,6 +5417,7 @@ exports.create_endorsement = async (req, res) => {
       );
 
       // Trigger Patch Policy Holder
+      let error = false;
       await common
         .postAPI(
           patch_vehicle_path,
@@ -6282,21 +6439,21 @@ exports.policy_cancellation = async (req, res) => {
 
   // Attach Documents to Policy Version
   // Attach ID
-  let upload_id = await upload_document(id_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
+  let upload_id = await upload_document(id_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid, "ID_Document").catch(err => { return false });
   if (!upload_id) {
     console.log("Failed to upload ID Document")
     return returnError(req, 500, "UNEXPECTEDERROR", res);
   }
 
   // Attach Statement
-  let upload_statement = await upload_document(statement_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
+  let upload_statement = await upload_document(statement_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid, "Statement").catch(err => { return false });
   if (!upload_statement) {
     console.log("Failed to upload Statement Document")
     return returnError(req, 500, "UNEXPECTEDERROR", res);
   }
 
   // Attach Signature
-  let upload_signature = await upload_document(signature_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
+  let upload_signature = await upload_document(signature_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid, "Signature").catch(err => { return false });
   if (!upload_signature) {
     console.log("Failed to upload Signature Document")
     return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -7008,7 +7165,42 @@ exports.autodebit_schedule = async (req, res) => {
   else return returnSuccess(200, { total: 0, data: [] }, res);
 }
 
-function upload_document(document, attached_to, headers_i2go, member_id) {
+exports.payment_history = async (req, res) => {
+  let policy_number = req.query.version_id ? req.query.version_id : "";
+
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid,
+    },
+    raw: true,
+  });
+  if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
+
+  let get_payment_history_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_payment_history.url;
+  get_payment_history_path = get_payment_history_path.replace("{{user}}", member.psmbrpid);
+  get_payment_history_path = get_payment_history_path.replace("{{policy_number}}", policy_number);
+
+  let payment_history = await common.getAPI(get_payment_history_path, "", headers_i2go, req.user.psmbruid, "C", true).catch(err => {
+    console.log(
+      "Get Payment History Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return "";
+  })
+
+  return returnSuccess(200, { data: payment_history && payment_history.payments ? payment_history.payments : [] }, res);
+}
+
+function upload_document(document, attached_to, headers_i2go, member_id, special_name) {
   return new Promise(async (resolve, reject) => {
     // Attach ID Document
     let baseFilePath = returnBaseFilePath(document.psdoctyp);
@@ -7022,7 +7214,9 @@ function upload_document(document, attached_to, headers_i2go, member_id) {
 
       let filename = document.psdoconm;
       let file_title = document.psdoconm;
-      filename = document.psdoconm + "(" + today_formatted + ")" + document.psdocext;
+
+      if (special_name) filename = special_name + "(" + today_formatted + ")" + document.psdocext;
+      else filename = document.psdoconm + "(" + today_formatted + ")" + document.psdocext;
 
       const formData = new FormData();
       formData.append('attachedTo', attached_to);
@@ -7030,25 +7224,30 @@ function upload_document(document, attached_to, headers_i2go, member_id) {
       formData.append('title', file_title);
       formData.append('privateAttachment', fs.createReadStream(filePath), { filename: filename });
 
+      headers_i2go = {
+        "Authorization": headers_i2go.Authorization,
+        "Content-Type": "multipart/form-data"
+      }
+
       let create_attachment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_attachment_add.url;
       await common
         .postAPI(create_attachment_url, formData, headers_i2go, member_id, "C")
         .then(async (result) => {
           if (result) {
-            // if (fs.existsSync(filePath)) {
-            //   fs.unlinkSync(filePath);
+            if (fs.existsSync(filePath)) {
+              fs.unlinkSync(filePath);
 
-            //   if (file) {
-            //     await psdocmas.destroy({
-            //       where: {
-            //         id: file.id
-            //       }
-            //     }).catch(err => {
-            //       console.log("Delete Document Error", err);
-            //     });
-            //     console.log("Image is successfully deleted")
-            //   }
-            // }
+              if (file) {
+                await psdocmas.destroy({
+                  where: {
+                    id: file.id
+                  }
+                }).catch(err => {
+                  console.log("Delete Document Error", err);
+                });
+                console.log("Image is successfully deleted")
+              }
+            }
 
             return resolve(true);
           } else return resolve(false);
