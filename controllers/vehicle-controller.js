@@ -2811,7 +2811,7 @@ exports.get_vehicle_image = async (req, res) => {
   };
 
   // Get Policy Information
-  let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, false, false, true, req.user.psmbruid).catch(err => {
+  let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, false, true, false, req.user.psmbruid).catch(err => {
     console.log(
       "Get Policy Information Error",
       err && err.response
@@ -2830,7 +2830,25 @@ exports.get_vehicle_image = async (req, res) => {
       psvehclr: "BLK",
       psvehact: "Y",
       psvehbtp: "SDN",
+      psvehnnm: ""
     }
+  } else {
+    let vehicle_name = await getVehicle_field(policy_information.vehicle.attributes, "app_vehicle");
+
+    // Get Local Vehicle
+    vehicle = await psmbrveh.findOne({
+      where: {
+        psvehnme: vehicle_name
+      },
+      raw: true,
+      attributes: [
+        "psvehfav",
+        "psvehact",
+        "psvehbtp",
+        "psvehclr",
+        "psvehnnm",
+      ],
+    });
   }
 
   // Get Vehicle Image
@@ -4910,7 +4928,7 @@ exports.create_endorsement = async (req, res) => {
     }
 
     // Attach ID
-    let upload_reg_card = await upload_document(card_doc, policy.self.href, headers_i2go).catch(err => { return false });
+    let upload_reg_card = await upload_document(card_doc, policy.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
     if (!upload_reg_card) {
       console.log("Failed to upload ID Document")
       return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -5223,7 +5241,7 @@ exports.create_endorsement = async (req, res) => {
       }
 
       // Attach ID
-      let upload_reg_card = await upload_document(id_doc, policy.self.href, headers_i2go).catch(err => { return false });
+      let upload_reg_card = await upload_document(id_doc, policy.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
       if (!upload_reg_card) {
         console.log("Failed to upload ID Document")
         return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -6264,21 +6282,21 @@ exports.policy_cancellation = async (req, res) => {
 
   // Attach Documents to Policy Version
   // Attach ID
-  let upload_id = await upload_document(id_doc, policy_information.version.self.href, headers_i2go).catch(err => { return false });
+  let upload_id = await upload_document(id_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
   if (!upload_id) {
     console.log("Failed to upload ID Document")
     return returnError(req, 500, "UNEXPECTEDERROR", res);
   }
 
   // Attach Statement
-  let upload_statement = await upload_document(statement_doc, policy_information.version.self.href, headers_i2go).catch(err => { return false });
+  let upload_statement = await upload_document(statement_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
   if (!upload_statement) {
     console.log("Failed to upload Statement Document")
     return returnError(req, 500, "UNEXPECTEDERROR", res);
   }
 
   // Attach Signature
-  let upload_signature = await upload_document(signature_doc, policy_information.version.self.href, headers_i2go).catch(err => { return false });
+  let upload_signature = await upload_document(signature_doc, policy_information.version.self.href, headers_i2go, req.user.psmbruid).catch(err => { return false });
   if (!upload_signature) {
     console.log("Failed to upload Signature Document")
     return returnError(req, 500, "UNEXPECTEDERROR", res);
@@ -7017,7 +7035,21 @@ function upload_document(document, attached_to, headers_i2go, member_id) {
         .postAPI(create_attachment_url, formData, headers_i2go, member_id, "C")
         .then(async (result) => {
           if (result) {
-            toRemove.push({ path: filePath, file: file });
+            // if (fs.existsSync(filePath)) {
+            //   fs.unlinkSync(filePath);
+
+            //   if (file) {
+            //     await psdocmas.destroy({
+            //       where: {
+            //         id: file.id
+            //       }
+            //     }).catch(err => {
+            //       console.log("Delete Document Error", err);
+            //     });
+            //     console.log("Image is successfully deleted")
+            //   }
+            // }
+
             return resolve(true);
           } else return resolve(false);
         })
@@ -7033,7 +7065,7 @@ function upload_document(document, attached_to, headers_i2go, member_id) {
           );
           return reject(err);
         });
-    }
+    } return resolve(false)
   })
 }
 
