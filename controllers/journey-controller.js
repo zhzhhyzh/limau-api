@@ -359,7 +359,7 @@ exports.create_vehicle = async (req, res) => {
     req.body.ncd_transfer = req.body.ncd_transfer ? "Y" : "N";
     let veh_description = req.body.veh_description ? req.body.veh_description : "";
 
-    if (type != 'NEW') {
+    if (type != 'NEW' && type != "GAP") {
         let today = new Date();
         today.setHours(0, 0, 0, 0);
         if (!effective_date || _.isEmpty('' + effective_date)) {

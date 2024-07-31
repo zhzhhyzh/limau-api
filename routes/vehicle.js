@@ -146,4 +146,9 @@ router.get("/list_partners", authenticateRoute, vehicle.list_partners);
 // @access  Private
 router.get("/vehicle_image", authenticateRoute, vehicle.get_vehicle_image);
 
+// @route   GET api/vehicle/payment_history
+// @desc    Get Payment History
+// @access  Private
+router.get("/payment_history", authenticateRoute, vehicle.payment_history);
+
 module.exports = router;

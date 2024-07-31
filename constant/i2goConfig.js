@@ -315,7 +315,7 @@ const i2go_attachment_add = {
 
 const i2go_payment_history = {
     type: "GET",
-    url: "/api/v1/billing-service/app/payments?user={{user}}"
+    url: "/api/v1/billing-service/app/payments?user={{user}}&policies={{policy_number}}"
 }
 
 const i2go_upcoming_payment = {
