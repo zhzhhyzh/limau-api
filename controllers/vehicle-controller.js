@@ -414,8 +414,8 @@ exports.list_vehicles_new = async (req, res) => {
     // Sorting
     formatted = formatted.sort((a, b) => {
       // Sort by Type (Ascending since P is before Q)
-      // if (a.position > b.position) return 1;
-      // if (a.position < b.position) return -1;
+      if (a.position > b.position) return 1;
+      if (a.position < b.position) return -1;
 
       // Sort by isActive (Descending since N is before Y)
       if (a.isActive > b.isActive) return -1;
@@ -2794,9 +2794,6 @@ exports.list_partners = async (req, res) => {
 }
 
 exports.get_vehicle_image = async (req, res) => {
-  let version_id = req.query.version_id ? req.query.version_id : "";
-  if (!version_id || _.isEmpty('' + version_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
-
   let member = await psmbrprf.findOne({
     where: {
       psmbruid: req.user.psmbruid,
@@ -2809,6 +2806,30 @@ exports.get_vehicle_image = async (req, res) => {
     "Content-Type": "application/json",
     Authorization: "i2go-id " + member.psmbrptk,
   };
+
+  let version_id = req.query.version_id ? req.query.version_id : "";
+  let order_id = req.query.order_id ? req.query.order_id : "";
+  if (!version_id || _.isEmpty('' + version_id)) {
+    if (!order_id || _.isEmpty('' + order_id))
+      return returnError(req, 500, "RECORDIDISREQUIRED", res);
+    else {
+      // Get Version ID by using Order ID
+      let quotation = await vehicle_common.get_quotation_information(headers_i2go, order_id, req.user.psmbruid).catch(err => {
+        console.log(
+          "Get Quotation Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return "";
+      });
+      if (!quotation || _.isEmpty(quotation))
+        version_id = false;
+      else version_id = quotation.policyVersion.id
+    }
+  }
 
   // Get Policy Information
   let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, false, true, false, req.user.psmbruid).catch(err => {
@@ -3168,6 +3189,7 @@ exports.get_pricing = async (req, res) => {
         // total_premium: await format_decimalToFixed(parseFloat(pricing.yearly.grossAfterNcd) + parseFloat(pricing.yearly.stampDuty) + parseFloat(pricing.yearly.salesServiceTax)),
         premium_before_ncd: await format_decimalToFixed(parseFloat(pricing.yearly.grossBeforeNcd)),
         before_discount: await format_decimalToFixed(pricing.monthly.totalPayable),
+        premium_discount: await format_decimalToFixed((pricing.yearly.discount * 1)),
       };
 
       // Format Monthly Pricing Amount & Benefits
@@ -3207,6 +3229,7 @@ exports.get_pricing = async (req, res) => {
         total_premium: await format_decimalToFixed(parseFloat(pricing.monthly.totalPayable)),
         //await format_decimalToFixed(parseFloat(pricing.monthly.grossAfterNcd) + parseFloat(pricing.monthly.stampDuty) + parseFloat(pricing.monthly.salesServiceTax)),
         premium_before_ncd: await format_decimalToFixed(parseFloat(pricing.monthly.grossBeforeNcd)),
+        premium_discount: await format_decimalToFixed((pricing.monthly.discount * 1)),
       };
 
       // Format Benefits
@@ -5969,7 +5992,7 @@ exports.activate_covernote = async (req, res) => {
   if (!vehicle || _.isEmpty(vehicle)) return returnError(req, 500, "VEHICLENOTFOUND", res);
 
   let activate_body = {
-    "vehRegNo": vehRegNo,
+    "vehRegNo": vehRegNo.toUpperCase(),
     "incompleteOrder": policy.incompleteOrder.id
     // "roadTaxSdate":"28-01-2024"
     // "roadTaxedate":"28-01-2024"
