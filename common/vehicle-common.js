@@ -483,11 +483,12 @@ function group_vehicle(orders, i2go_token, member_id) {
       let quotations = [];
       let policy_start = "";
       let policy_end = "";
+      let policy_holder = "";
       if (obj && obj.item && obj.item.attributes.length > 0) {
         let app_vehicle = await getVehicle_field(obj.item.attributes, "app_vehicle");
         if (obj.type == 'Policy' && i2go_token) {
           // Find Policy ID
-          let policy_information = await get_policy_information(i2go_token, id, true, false, false, member_id).catch(err => {
+          let policy_information = await get_policy_information(i2go_token, id, true, true, false, member_id).catch(err => {
             console.log(
               "Get Policy Information Error",
               err && err.response
@@ -502,6 +503,7 @@ function group_vehicle(orders, i2go_token, member_id) {
           if (policy_information && policy_information.policy) {
             policy_start = policy_information.version.startDate;
             policy_end = policy_information.version.endDate;
+            policy_holder = policy_information.policy.holder.id
 
             // Find Endorsement Draft (Quotation) 
             let get_endorsement_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_draft.url;
@@ -541,7 +543,8 @@ function group_vehicle(orders, i2go_token, member_id) {
             nextRenewalDate: obj.nextRenewalDate ? obj.nextRenewalDate : "",
             quotations: quotations,
             policy_start: policy_start,
-            policy_end: policy_end
+            policy_end: policy_end,
+            holder_id: policy_holder
           })
         }
       }
@@ -571,7 +574,8 @@ function group_vehicle(orders, i2go_token, member_id) {
           amount: item.amount,
           nextRenewalDate: item.nextRenewalDate,
           policy_start: item.policy_start,
-          policy_end: item.policy_end
+          policy_end: item.policy_end,
+          holder_id: item.holder_id
         };
       }
 

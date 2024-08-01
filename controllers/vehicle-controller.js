@@ -3140,7 +3140,8 @@ exports.get_pricing = async (req, res) => {
       veh_reason: veh_reason,
       auto_debit: _.isEmpty(recurring) ? false : recurring,
       renewal: _.isEmpty(renewal) ? false : renewal,
-      utilize_credit: _.isEmpty(utilize_credit) ? false : utilize_credit
+      utilize_credit: _.isEmpty(utilize_credit) ? false : utilize_credit,
+      plan: quotation.paymentScheme == 'Monthly' ? "M" : "Y"
     };
 
     return returnSuccess(200, quotation_obj, res);
@@ -3403,7 +3404,8 @@ exports.get_pricing = async (req, res) => {
         veh_reason: veh_reason,
         auto_debit: recurring ? "Y" : "N",
         auto_renewal: renewal ? "Y" : "N",
-        utilize_credit: utilize_credit ? "Y" : "N"
+        utilize_credit: utilize_credit ? "Y" : "N",
+        plan: quotation.paymentScheme == 'Monthly' ? "M" : "Y"
       };
 
       if (sm_roadTax || oy_roadTax) {
@@ -4425,7 +4427,7 @@ exports.create_endorsement = async (req, res) => {
         return "";
       });
     if (
-      incompleteOrder.status != "paid" &&
+      incompleteOrder.status != "paid" ||
       incompleteOrder.status != "rejected"
     )
       return returnError(req, 500, "MTADRAFTEXIST", res);
@@ -5617,7 +5619,8 @@ exports.list_policy = async (req, res) => {
       end_date: obj.policy_end,
       policy_number: obj.number,
       claim: obj.claims,
-      hotline: obj.hotline
+      hotline: obj.hotline,
+      customer_id: obj.holder_id ? obj.holder_id : ""
     });
   }
 

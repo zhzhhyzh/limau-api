@@ -381,8 +381,10 @@ exports.create_vehicle = async (req, res) => {
     }
 
     if (!customer_id || _.isEmpty(customer_id)) {
-        errors.customer_id = "FIELDISREQUIRED";
-        err_ind = true;
+        if (type == 'NEW' || type == 'TRANSFER') {
+            errors.customer_id = "FIELDISREQUIRED";
+            err_ind = true;
+        }
     }
 
     let member = await psmbrprf.findOne({
