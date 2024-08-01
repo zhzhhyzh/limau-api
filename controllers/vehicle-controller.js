@@ -2490,7 +2490,7 @@ exports.view_vehicle_new = async (req, res) => {
       }
 
       // Get Referred Risk
-      if (quotation.status == 'Referral' && policy.referral.length > 0) {
+      if (quotation.status == 'Referral' && policy.referral && policy.referral.length > 0) {
         new_vehicle.referred = true;
         new_vehicle.referred_reason = policy.referral[0].reason;
       } else {
@@ -3172,7 +3172,7 @@ exports.get_pricing = async (req, res) => {
         yearlyBenefits[key] = await format_decimalToFixed(yearlyBenefits[key]);
       });
       let yearly = {
-        basic: await format_decimalToFixed(pricing.yearly.grossBeforeNcd),
+        basic: await format_decimalToFixed(pricing.yearly.beforeDiscount),
         thirdParty: await format_decimalToFixed(pricing.yearly.basicTp),
         roadTax: await format_decimalToFixed(pricing.yearly.roadTax),
         roadTaxSC: await format_decimalToFixed(pricing.yearly.serviceCharge),
@@ -3199,7 +3199,7 @@ exports.get_pricing = async (req, res) => {
         monthlyBenefits[key] = await format_decimalToFixed(monthlyBenefits[key]);
       });
       let monthly = {
-        basic: await format_decimalToFixed(pricing.monthly.grossBeforeNcd),
+        basic: await format_decimalToFixed(pricing.monthly.beforeDiscount),
         thirdParty: await format_decimalToFixed(pricing.monthly.basicTp),
         roadTax: await format_decimalToFixed(pricing.monthly.roadTax),
         roadTaxSC: await format_decimalToFixed(pricing.monthly.serviceCharge),
@@ -3229,7 +3229,7 @@ exports.get_pricing = async (req, res) => {
         total_premium: await format_decimalToFixed(parseFloat(pricing.monthly.totalPayable)),
         //await format_decimalToFixed(parseFloat(pricing.monthly.grossAfterNcd) + parseFloat(pricing.monthly.stampDuty) + parseFloat(pricing.monthly.salesServiceTax)),
         premium_before_ncd: await format_decimalToFixed(parseFloat(pricing.monthly.grossBeforeNcd)),
-        premium_discount: await format_decimalToFixed((pricing.monthly.discount * 1)),
+        premium_discount: await format_decimalToFixed((Math.abs(pricing.monthly.discount))),
       };
 
       // Format Benefits
@@ -5502,12 +5502,16 @@ exports.create_endorsement = async (req, res) => {
     });
   if (!draft || _.isEmpty(draft))
     return returnError(req, 500, "UNEXPECTEDERROR", res);
-  else
+  else {
+    if (type == "NCDE") {
+      // Get Refund Amount
+    }
     return returnSuccess(
       200,
       { order_id: draft && draft.endorsedIncompleteOrder && draft.endorsedIncompleteOrder.id ? draft.endorsedIncompleteOrder.id : "" },
       res
     );
+  }
 };
 
 exports.list_policy = async (req, res) => {
@@ -6497,6 +6501,7 @@ exports.policy_cancellation = async (req, res) => {
   }
 
   await common.postAPI(cancellation_url, cancellation_body, headers_i2go, req.user.psmbruid, "C", "D").then(() => {
+    // Get Refund Amount
     return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
   }).catch(err => {
     let error_msg = err && err.response && err.response.data ? err.response.data : "";
@@ -7157,6 +7162,55 @@ exports.autodebit_schedule = async (req, res) => {
   });
 
   if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+
+  const { count, rows } = await psmbrads.findAndCountAll({
+    limit: parseInt(limit),
+    offset: from,
+    order: [['createdAt', 'DESC']],
+    where: {
+      psvehpol: vehicle.psvehpol
+    },
+    raw: true
+  });
+
+  let newRows = [];
+  for (var i = 0; i < rows.length; i++) {
+    let obj = rows[i];
+
+    if (obj.psadssts == 'Y') obj.active = "Y";
+    else obj.active = 'N'
+
+    newRows.push({
+      id: obj.psadsref,
+      from_date: await common.formatDate(obj.psadsfrd, "-"),
+      to_date: await common.formatDate(obj.psadstrd, "-"),
+      request_date: await common.formatDate(obj.psadsdat, "-"),
+      active: obj.active
+    });
+  }
+
+  if (count > 0) return returnSuccess(200, { total: count, data: newRows, extra: {} }, res);
+  else return returnSuccess(200, { total: 0, data: [] }, res);
+}
+
+exports.vehicle_off_schedule = async (req, res) => {
+  let limit = 10;
+  if (req.query.limit) limit = req.query.limit;
+
+  let from = 0;
+  if (!req.query.page) from = 0;
+  else from = parseInt(req.query.page) * parseInt(limit);
+
+  let member = await psmbrprf.findOne({
+    where: {
+      psmbruid: req.user.psmbruid
+    }, raw: true
+  });
+
+  const headers_i2go = {
+    "Content-Type": "application/json",
+    Authorization: "i2go-id " + member.psmbrptk,
+  };
 
   const { count, rows } = await psmbrads.findAndCountAll({
     limit: parseInt(limit),

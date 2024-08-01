@@ -1563,8 +1563,8 @@ exports.create_vehicle = async (req, res) => {
             "productPlan": process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/",
             "holder": process.env.I2GO_BASE_URL + "/api/v3/business-partner-service/business-partners/" + req.body.customer_id + "/",
             "policyTerm": "Yearly",
-            "paymentScheme": "Yearly",
-            "recurrenceScheme": "Yearly",
+            "paymentScheme": "Monthly",
+            "recurrenceScheme": "Monthly",
             "progress": 20,
             "startDate": policy_startDate, //type == 'NEW' ? new Date() : new Date(effective_date),
             "headers": [
