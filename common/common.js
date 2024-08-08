@@ -2692,7 +2692,7 @@ async function writeRequestToMember(
         psrqtmbr: _requestor.psmbrnme,
         vehNo: request_info.veh_no,
       }, {
-        id: ref
+        request_id: ref
       });
 
       await osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
