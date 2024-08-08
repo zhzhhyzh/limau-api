@@ -2611,6 +2611,11 @@ exports.view_vehicle_new = async (req, res) => {
       if (claims) new_vehicle.claims = claims && claims.data ? claims.data : [];
       else new_vehicle.claims = [];
 
+      new_vehicle.veh_postcode = await getVehicle_field(
+        vehicle_obj.attributes,
+        "vehicle_used_location_postcode"
+      );
+
       policies.push(new_vehicle);
     } else continue;
   }
@@ -4695,6 +4700,14 @@ exports.create_endorsement = async (req, res) => {
       value: "ncd_exclusion",
       value_display: "NCD Withdrawal",
     });
+
+    // Format Start Date
+    let tempDate = new Date(start_date);
+    let dateYYYY = tempDate.getFullYear();
+    let dateMM = _.padStart(tempDate.getMonth() + 1, 2, "0");
+    let dateDD = _.padStart(tempDate.getDate() + 1, 2, "0");
+    draft_option.startDate = dateDD + "-" + dateMM + "-" + dateYYYY;
+
   } else if (type == "WSRI") {
     draft_option.attributes.push({
       key: "mta_type",
@@ -7262,7 +7275,7 @@ exports.payment_history = async (req, res) => {
   };
 
   let get_payment_history_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_payment_history.url;
-  get_payment_history_path = get_payment_history_path.replace("{{user}}", member.psmbrpid);
+  // get_payment_history_path = get_payment_history_path.replace("{{user}}", member.psmbrpid);
   get_payment_history_path = get_payment_history_path.replace("{{policy_number}}", policy_number);
 
   let payment_history = await common.getAPI(get_payment_history_path, "", headers_i2go, req.user.psmbruid, "C", true).catch(err => {
