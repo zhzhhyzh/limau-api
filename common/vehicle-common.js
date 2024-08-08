@@ -62,7 +62,7 @@ async function activate_tag(maindriver_id, policy_number, member_id) { // Damoov
   })
 }
 
-function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind, order_ind, member_id) {
+function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind, order_ind, member_id, main_driver_ind) {
   return new Promise(async (resolve, reject) => {
     // Get Policy Version
     let get_version_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
@@ -122,6 +122,87 @@ function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind,
         if (order && !_.isEmpty(order)) policy_information.order = order;
       }
 
+      if (main_driver_ind) {
+        // Get List of Related BPs
+        let bps_url =
+          process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
+        bps_url = bps_url.replace("{{versionID}}", version_id);
+        bps_url = bps_url.replace("{{relationID}}", "");
+
+        let bps = await common.getAPI(
+          bps_url,
+          {},
+          i2go_token,
+          member_id,
+          "C",
+          true
+        ).catch((err) => {
+          console.log(
+            "Get BPs Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
+          return [];
+        });
+
+        let bp_arr = [];
+        for (var i = 0; i < bps.length; i++) {
+          bp_arr.push({
+            relation_id: bps[i].self.id,
+            bp_id: bps[i].linkedBusinessPartner.self.id,
+            relationship: bps[i].relationshipType.id,
+          })
+        }
+
+        let get_relationship_types =
+          process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_choice_relations.url;
+        get_relationship_types = get_relationship_types.replace("{{RELATION}}", "");
+
+        let relationships = await common.getAPI(
+          get_relationship_types,
+          {},
+          i2go_token,
+          member_id,
+          "C",
+          true
+        ).catch((err) => {
+          console.log(
+            "Get Relationship Type Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
+          return [];
+        });
+
+        let type_arr = [];
+        for (var i = 0; i < relationships.length; i++) {
+          type_arr.push({
+            id: relationships[i].self.id,
+            type: relationships[i].code,
+          });
+        }
+
+        let related_bp = bp_arr.map(bp => {
+          let matchedItem = type_arr.find(type => type.id === bp.relationship);
+          return matchedItem ? { ...bp, ...matchedItem } : bp;
+        });
+
+        let main_driver = related_bp.filter(item => item.type === "MAINDRV");
+        main_driver = main_driver.length > 0 ? main_driver[0] : "";
+        if (main_driver && !_.isEmpty(main_driver)) {
+          main_driver = {
+            id: main_driver.relation_id,
+            partner_id: main_driver.bp_id,
+          }
+        }
+        policy_information.main_driver = main_driver;
+      }
       return resolve(policy_information);
     } else return resolve("");
 

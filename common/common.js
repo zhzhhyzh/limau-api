@@ -2758,8 +2758,8 @@ async function authorizeRequest(request_ref, action, member_id) {
         }
       );
       if (action == "APV")
-        return resolve({ approved: true, id: request.psrqtkey });
-      else return resolve({ approved: false, id: request.psrqtkey });
+        return resolve({ approved: true, id: request.psrqtkey, requestor: request.psrqtmbr });
+      else return resolve({ approved: false, id: request.psrqtkey, requestor: request.psrqtmbr });
     }
   });
 }

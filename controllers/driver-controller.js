@@ -48,6 +48,24 @@ exports.list_main_driver = async (req, res) => {
     Authorization: "i2go-id " + member.psmbrptk,
   };
 
+  // Get Policy Information
+  let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, false, true, true, req.user.psmbruid).catch(err => {
+    console.log(
+      "Get Policy Information Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return "";
+  });
+  if (!policy_information || _.isEmpty(policy_information)) return returnError(req, 500, "NORECORDFOUND", res);
+
+  // Get Vehicle App Name
+  let vehicle_app_name = await vehicle_common.getVehicle_field(policy_information.vehicle.attributes, "app_vehicle");
+  if (!vehicle_app_name) return returnSuccess(200, [], res);
+
   // Get List of Related BPs
   let bps_url =
     process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
@@ -79,6 +97,7 @@ exports.list_main_driver = async (req, res) => {
     let nickname = await psmbrdnm.findOne({
       where: {
         psmbruid: req.user.psmbruid,
+        psvehnme: vehicle_app_name,
         psmdruid: bps[i].linkedBusinessPartner.self.id,
       }, raw: true
     });
@@ -88,7 +107,8 @@ exports.list_main_driver = async (req, res) => {
       bp_id: bps[i].linkedBusinessPartner.self.id,
       bp_name: bps[i].linkedBusinessPartner.fullName,
       relationship: bps[i].relationshipType.id,
-      nick_name: nickname ? nickname.psmbrnnm : ""
+      nick_name: nickname ? nickname.psmbrnnm : "",
+      pending_status: nickname && nickname.psdnmsts == 'Y' ? "N" : "Y"
     })
   }
 
@@ -139,6 +159,7 @@ exports.list_main_driver = async (req, res) => {
       //name: main_driver.bp_name,
       name: main_driver.nick_name && !_.isEmpty(main_driver.nick_name) ? main_driver.nick_name : main_driver.bp_name,
       main_driver: "Y",
+      pending_status: main_driver.pending_status
     });
   }
 
@@ -308,12 +329,15 @@ exports.add_main_driver = async (req, res) => {
   let expiry_date = new Date(policy_information.endDate);
   if (expiry_date && !_.isNaN(expiry_date.getTime()) && expiry_date.getTime() < new Date().getTime()) return returnError(req, 500, "POLICYEXPIRED", res);
   if (policy_information.policy.status != 'Active') return returnError(req, 500, "INVALIDPOLICYSTATUS", res);
+  let vehicle_app_name = await vehicle_common.getVehicle_field(policy_information.vehicle.attributes, "app_vehicle");
+  if (!vehicle_app_name) return returnSuccess(200, [], res);
 
   let veh_no = await getVehicle_field(policy_information.vehicle.attributes, 'vehicle_registration_number');
   let veh_chassis = await getVehicle_field(policy_information.vehicle.attributes, 'chassis_number');
 
   let connect_policy = false;
   let self_assignation = false;
+  let pending_request = false;
   if (partner_id && !_.isEmpty(partner_id)) {
     // Find BP
     let get_bp_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_detail_specific.url;
@@ -347,11 +371,13 @@ exports.add_main_driver = async (req, res) => {
           where: {
             psmbruid: req.user.psmbruid,
             psmdruid: partner_id,
+            psvehnme: vehicle_app_name,
           }, raw: true
         });
         if (nickname) {
           await psmbrdnm.update({
-            psmbrnnm: fullName
+            psmbrnnm: fullName,
+            psdnmsts: "N"
           }, {
             where: {
               id: nickname.id
@@ -362,7 +388,9 @@ exports.add_main_driver = async (req, res) => {
             psmbruid: req.user.psmbruid,
             psmdruid: bp.self.id,
             psmbrnme: bp.self.fullName,
-            psmbrnnm: fullName
+            psmbrnnm: fullName,
+            psvehnme: vehicle_app_name,
+            psdnmsts: "N"
           })
         }
 
@@ -379,19 +407,23 @@ exports.add_main_driver = async (req, res) => {
         let resend = false;
         if (previous && previous.psrqtaut == "PEN") resend = true;
 
+        let request_sent = false;
         await common.writeRequestToMember(req.user.psmbruid, member_profile, {
           type: "AD",
           remark: "",
-          key: policy_information.vehicle.self.id,
+          key: version_id,
           ref: resend ? previous.psnotref : "",
           veh_no: veh_no && !_.isEmpty(veh_no) ? veh_no : veh_chassis,
         }, member_profile.psmbrpln, resend, req.user.psmbruid).then(() => {
-          return returnSuccess(200, "REQUESTSENT", res);
+          request_sent = true;
         }).catch(err => {
           // What to do? cant send push notification....
           console.log("Write Request Error", err);
           return returnError(req, 500, "UNEXPECTEDERROR", res);
         });
+
+        if (request_sent) pending_request = true;//return returnSuccess(200, "REQUESTSENT", res);
+        else return returnError(req, 500, "UNEXPECTEDERROR", res);
       }
     } else if (profile) {
       // Not Sign up User -- Just Connect
@@ -402,6 +434,7 @@ exports.add_main_driver = async (req, res) => {
         where: {
           psmbruid: req.user.psmbruid,
           psmdruid: bp.self.id,
+          psvehnme: vehicle_app_name,
         }, raw: true
       });
       if (nickname) {
@@ -417,7 +450,8 @@ exports.add_main_driver = async (req, res) => {
           psmbruid: req.user.psmbruid,
           psmdruid: bp.self.id,
           psmbrnme: bp.self.fullName,
-          psmbrnnm: fullName
+          psmbrnnm: fullName,
+          psvehnme: vehicle_app_name,
         })
       }
     } else {
@@ -485,7 +519,8 @@ exports.add_main_driver = async (req, res) => {
       psmbruid: req.user.psmbruid,
       psmdruid: resp.data.self.id,
       psmbrnme: resp.data.self.fullName,
-      psmbrnnm: fullName
+      psmbrnnm: fullName,
+      psvehnme: vehicle_app_name,
     })
 
     // Send Whatsapp Message to Invite Onboard
@@ -494,7 +529,7 @@ exports.add_main_driver = async (req, res) => {
     connect_policy = true;
   }
 
-  if (connect_policy) {
+  if (connect_policy || pending_request) {
     // Connect to Policy
     let body_relation = {
       policyVersion: version_id,
@@ -579,6 +614,17 @@ exports.add_main_driver = async (req, res) => {
         "DeviceToken": member.psmbrdid
       }, req.user.psmbruid, "C").catch(err => {
         console.log("Failed to Activate Main Driver Tag", err);
+      });
+    }
+  } else if (pending_request) {
+    // De-activate Current Driver Period tag
+    if (!_.isEmpty(member.psmbrdid)) {
+      let deactivate_url = telematicConfig.tm_base_URL4 + "" + telematicConfig.tm_deactivate_tag;
+      await common.postAPI(deactivate_url, {}, {
+        "accept": 'application/json',
+        "DeviceToken": member.psmbrdid
+      }, req.user.psmbruid, "C").catch(err => {
+        console.log("Failed to Deactivate Existing Main Driver Tag", err);
       });
     }
   }
