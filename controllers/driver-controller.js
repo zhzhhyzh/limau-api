@@ -411,7 +411,7 @@ exports.add_main_driver = async (req, res) => {
         await common.writeRequestToMember(req.user.psmbruid, member_profile, {
           type: "AD",
           remark: "",
-          key: policy_information.vehicle.self.id,
+          key: version_id,
           ref: resend ? previous.psnotref : "",
           veh_no: veh_no && !_.isEmpty(veh_no) ? veh_no : veh_chassis,
         }, member_profile.psmbrpln, resend, req.user.psmbruid).then(() => {

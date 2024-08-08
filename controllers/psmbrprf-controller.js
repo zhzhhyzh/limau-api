@@ -26,6 +26,7 @@ const psemldtl = db.psemldtl;
 const psmbrpms = db.psmbrpms;
 const psmbrvmd = db.psmbrvmd;
 const psmbrlmt = db.psmbrlmt;
+const psmbrdnm = db.psmbrdnm;
 
 // Common Function
 const Op = db.Sequelize.Op;
@@ -40,6 +41,7 @@ const campaign = require("../common/campaign");
 const genConfig = require("../constant/generalConfig");
 const reward_common = require("../common/rewards-common");
 const token_common = require("../common/token-common");
+const vehicle_common = require("../common/vehicle-common");
 
 // Input Validation
 const validatePsmbrprfInput = require("../validation/psmbrprf-validation");
@@ -1558,7 +1560,7 @@ exports.update_step = async (req, res) => {
 };
 
 exports.member_info = async (req, res) => {
-  if(req.headers["api-key"] != process.env.MEMBER_API_KEY)
+  if (req.headers["api-key"] != process.env.MEMBER_API_KEY)
     return returnError(req, 500, "INVALIDAUTHORITY", res);
   let option = {};
 
@@ -1831,7 +1833,158 @@ exports.approve_request = async (req, res) => {
         },
         raw: true,
       });
-      if (notification) {
+      if (!notification) return returnError(req, 500, "NORECORDFOUND", res);
+
+      let member = await psmbrprf.findOne({
+        where: {
+          psmbruid: req.user.psmbruid
+        }, raw: true, attributes: ['psmbrptk', 'psmbrpid']
+      });
+
+      let requestor = await psmbrprf.findOne({
+        where: {
+          psmbruid: approve_resp.requestor
+        }, raw: true, attributes: ['psmbrphn']
+      });
+
+      // Get i2go Policy Information
+      const headers_i2go = {
+        "Content-Type": "application/json",
+        Authorization: "i2go-id " + member.psmbrptk, //"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
+      };
+
+      // Get Nickname
+      let nickname = await psmbrdnm.findOne({
+        where: {
+          psmdruid: req.user.psmbrpid,
+          psvehnme: vehicle_app_name,
+        }, raw: true
+      });
+
+      // Get Policy Information
+      let policy_information = await vehicle_common.get_policy_information(headers_i2go, approve_resp.id, true, true, false, req.user.psmbruid, true).catch(err => {
+        console.log(
+          "Get Policy Information Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return "";
+      });
+
+      if (!policy_information || _.isEmpty('' + policy_information)) return returnError(req, 500, "POLICYNOTFOUND", res);
+      let vehicle = policy_information.vehicle;
+
+      if (approve_resp && approve_resp.approved) {
+        if (vehicle && !_.isEmpty(vehicle)) {
+          // Get Vehicle Object
+          let vehicle_app_name = await vehicle_common.getVehicle_field(policy_information.vehicle.attributes, "app_vehicle");
+          let vehicle_obj = await psmbrveh.findOne({
+            where: {
+              psvehnme: vehicle_app_name
+            }, raw: true
+          });
+
+          if (!vehicle_obj) return returnError(req, 500, "VEHICLENOTFOUND", res);
+
+          // Update Main Driver
+          await psmbrveh.update(
+            {
+              psmdruid: member.psmbrpid,
+            },
+            {
+              where: {
+                id: vehicle_obj.id,
+              },
+            }
+          );
+
+          await psmbrprf.update({
+            psmbrfav: version_id
+          }, {
+            where: {
+              psmbruid: req.user.psmbruid
+            }
+          });
+
+          // Update Pending Status to Complete
+          await psmbrdnm.update({
+            psdnmsts: "Y"
+          },
+            {
+              where: {
+                id: nickname.id
+              }
+            })
+
+          let option = {};
+          if (approve_resp && approve_resp.approved) option.psnotacr = "APV";
+          else if (approve_resp && !approve_resp.approved)
+            option.psnotacr = "REJ";
+          else option.psnotacr = "";
+
+          await psmbrnot.update(option, {
+            where: {
+              id: notification.id,
+            },
+          });
+
+          return returnSuccessMessage(req, 200, "REQUESTAPV", res);
+        } else return returnError(req, 500, "POLICYNOTFOUND", res);
+      } else if (approve_resp && !approve_resp.approved) {
+        // Remove Connection
+        if (policy_information.main_driver) {
+          let delete_maindriver_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_del.url;
+          delete_maindriver_path = delete_maindriver_path.replace("{{policyPartnerRelationID}}", policy_information.main_driver.id)
+
+          await common.postAPI(delete_maindriver_path, {}, headers_i2go, req.user.psmbruid, "C", "D").catch(err => {
+            console.log(
+              "Delete Main Driver Error",
+              err && err.response
+                ? err.response.data
+                  ? err.response.data
+                  : err.response
+                : err
+            );
+          });
+        }
+
+        // Delete Nickname
+        if (nickname) {
+          // Remove Nickname
+          await psmbrdnm.destroy({
+            where: {
+              id: nickname.id
+            }
+          });
+        }
+
+        // Send Notification to Inform the Request is Rejected
+        let template = await psnotipf.findOne({
+          where: {
+            psnotcde: "SLS018",
+            psnotchn: "PSH",
+          },
+          raw: true,
+        });
+        if (!template) return reject("TEMPLATENOTFOUND");
+
+        let receivers = await common.formatReceiver(requestor.psmbrphn, "PSH");
+        let members_with_lang = receivers.members_lang;
+        let strangers = receivers.not_found;
+
+        let toSend = await common.formatPushRecvContent(members_with_lang, template, {
+          psmbrnnm: nickname.psmbrnnm,
+          igvhrgno: policy_information.policy.number,
+        });
+
+        await common.osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
+          console.log("Send Push Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
+        });
+
+        // Update the Notification Result
         let option = {};
         if (approve_resp && approve_resp.approved) option.psnotacr = "APV";
         else if (approve_resp && !approve_resp.approved)
@@ -1843,123 +1996,9 @@ exports.approve_request = async (req, res) => {
             id: notification.id,
           },
         });
-      }
 
-      if (approve_resp && approve_resp.approved) {
-        // Get Vehicle
-        let vehicle = await psmbrveh.findOne({
-          where: {
-            psmbrvid: approve_resp.id,
-          },
-          raw: true,
-        });
-
-        // Get Vehicle Creator
-        let creator = await psmbrprf.findOne({
-          where: {
-            psmbruid: vehicle.psmbruid,
-          },
-          raw: true,
-        });
-
-        if (creator) {
-          // Get i2go Policy Version
-          const headers_i2go = {
-            "Content-Type": "application/json",
-            Authorization: "i2go-id " + creator.psmbrptk, //"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
-          };
-
-          // Get Policy Information
-          let policy_url =
-            process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_detail.url;
-          policy_url = policy_url.replace("{{policyID}}", vehicle.psvehpol);
-          let policy = await common
-            .getAPI(policy_url, {}, headers_i2go, req.user.psmbruid, "C")
-            .catch((err) => {
-              console.log(
-                "Get Policy error",
-                err && err.response
-                  ? err.response.data
-                    ? err.response.data
-                    : err.response
-                  : err
-              );
-              return "";
-            });
-
-          if (policy && !_.isEmpty(policy)) {
-            // Connect BP to Policy
-            let body_relation = {
-              policyVersion: policy.versions[0].id,
-              linkTo: req.user.psmbrpid,
-            };
-
-            await common
-              .postAPI(
-                process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_add.url,
-                body_relation,
-                headers_i2go,
-                req.user.psmbruid,
-                "C"
-              )
-              .catch((err) => {
-                console.log(
-                  "Create Relationship error",
-                  err && err.response
-                    ? err.response.data
-                      ? err.response.data
-                      : err.response
-                    : err
-                );
-                return returnError(req, 500, "UNEXPECTEDERROR", res);
-              });
-
-            // Update Main Driver
-            await psmbrveh.update(
-              {
-                psmdruid: req.user.psmbrpid,
-              },
-              {
-                where: {
-                  id: vehicle.id,
-                },
-              }
-            );
-
-            // let member = await psmbrprf.findOne({
-            //   where: {
-            //     psmbruid: req.user.psmbruid,
-            //   },
-            //   raw: true,
-            // });
-
-            // Check if Require to Create Damoov Account
-            // if (member && _.isEmpty(member.psmbrdid)) {
-            //   // Create Damoov Account for that psmbrdid
-            //   let psmbrdid = await common.createDamoovAccount(member);
-            //   if (psmbrdid && !_.isEmpty(psmbrdid)) {
-            //     psmbrprf.update(
-            //       {
-            //         psmbrdid: psmbrdid,
-            //       },
-            //       {
-            //         where: {
-            //           id: member.id,
-            //         },
-            //       }
-            //     );
-            //   }
-            // }
-
-            return returnSuccessMessage(req, 200, "REQUESTAPV", res);
-          } else return returnError(req, 500, "POLICYNOTFOUND", res);
-        } else {
-          console.log("creator not found");
-          return returnError(req, 500, "UNEXPECTEDERROR", res);
-        }
-      } else if (approve_resp && !approve_resp.approved)
         return returnSuccessMessage(req, 200, "REQUESTREJ", res);
-      else {
+      } else {
         console.log("Approve Response Error >", approve_resp);
         return returnError(req, 500, "UNEXPECTEDERROR", res);
       }

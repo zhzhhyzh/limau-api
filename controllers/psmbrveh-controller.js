@@ -5717,8 +5717,11 @@ exports.topup = async (req, res) => {
     }
 
     // Get Policy Information
-    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, true, req.user.psmbruid);
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, false, req.user.psmbruid);
     if (!policy_information || _.isEmpty(policy_information)) return returnError(req, 500, "NORECORDFOUND", res);
+
+    // Get Pending Quotations
+    // let quotations = await 
 
     let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
     topup_url = topup_url.replace("{{incompleteOrderID}}", policy_information.order.self.id);
