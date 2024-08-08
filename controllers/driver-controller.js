@@ -108,7 +108,7 @@ exports.list_main_driver = async (req, res) => {
       bp_name: bps[i].linkedBusinessPartner.fullName,
       relationship: bps[i].relationshipType.id,
       nick_name: nickname ? nickname.psmbrnnm : "",
-      pending_status: nickname && nickname.psdnmsts == 'Y' ? "N" : "Y"
+      pending_status: nickname ? nickname.psdnmsts == 'Y' ? "N" : "Y" : ""
     })
   }
 

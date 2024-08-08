@@ -1702,103 +1702,94 @@ exports.get_request = async (req, res) => {
   });
   if (!request) return returnError(req, 500, "NORECORDFOUND", res);
   else {
+    let member = await psmbrprf.findOne({
+      where: {
+        psmbruid: req.user.psmbruid
+      }, raw: true, attributes: ['psmbrptk', 'psmbrpid']
+    });
+
+    // Get i2go Policy Information
+    const headers_i2go = {
+      "Content-Type": "application/json",
+      Authorization: "i2go-id " + member.psmbrptk, //"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
+    };
+
     if (request.psrqttyp == "AD") {
-      // Get Vehicle
-      let veh = await psmbrveh.findOne({
-        where: {
-          psmbrvid: request.psrqtkey,
-        },
-        raw: true,
-      });
-      if (!veh) {
+      let policy_information = await vehicle_common.get_policy_information(headers_i2go, request.psrqtkey, false, true, true, req.user.psmbruid).catch(err => {
+        console.log(
+          "Get Policy Information Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return "";
+      })
+
+      if (!policy_information || _.isEmpty('' + policy_information) || !policy_information.vehicle || _.isEmpty('' + policy_information.vehicle)) {
         console.log("Vehicle Not Found");
         return returnError(req, 500, "NORECORDFOUND", res);
       }
-
-      let creator_desc = "";
-      let creator = "";
-      if (veh.psmbruid && !_.isEmpty(veh.psmbruid)) {
-        creator = await psmbrprf.findOne({
+      let vehicle = policy_information.vehicle
+      if (vehicle) {
+        // Get Requestor Information
+        let requestor = await psmbrprf.findOne({
           where: {
-            psmbruid: veh.psmbruid,
+            psmbruid: request.psrqtmbr
+          }, raw: true
+        });
+
+        vehicle.id = vehicle.self.id;
+        vehicle = vehicle.attributes;
+
+        // Get Notification
+        let notification = await psmbrnot.findOne({
+          where: {
+            psmbruid: req.user.psmbruid,
+            psnotref: request_id,
           },
           raw: true,
-          attributes: ["psmbrnme", "psmbrptk"],
         });
-        if (creator) creator_desc = creator.psmbrnme;
-        else creator_desc = "";
-      } else creator_desc = "";
-
-      let vehicle = "";
-
-      // Trigger i2go to get Vehicle List
-      const headers_i2go = {
-        "Content-Type": "application/json",
-        Authorization: "i2go-id " + creator.psmbrptk,
-      };
-
-      // Get Vehicle from i2go
-      let url = process.env.I2GO_BASE_URL + i2goConfig.i2go_vehicle_detail.url;
-      url = url.replace("{{vehicle}}", request.psrqtkey);
-
-      await common
-        .getAPI(url, {}, headers_i2go, req.user.psmbruid, "C", true)
-        .then(async (resp) => {
-          if (resp) {
-            vehicle = resp.attributes;
-            vehicle.id = resp.self.id;
-
-            // Get Notification
-            let notification = await psmbrnot.findOne({
-              where: {
-                psmbruid: req.user.psmbruid,
-                psnotref: request_id,
-              },
-              raw: true,
-            });
-            if (!notification) {
-              console.log("Notification Not Found");
-              return returnError(req, 500, "NORECORDFOUND", res);
-            }
-
-            // Format Response
-            let status_desc = await common.retrieveSpecificGenCodes(
-              req,
-              "APRV",
-              request.psrqtaut
-            );
-            if (status_desc && !_.isEmpty(status_desc.prgedesc))
-              status_desc = status_desc.prgedesc;
-            else status_desc = request.psrqtaut;
-
-            let formatted = {
-              request_id: request_id,
-              veh_chasis: await getVehicle_field(vehicle, "chassis_number"),
-              veh_no: await getVehicle_field(
-                vehicle,
-                "vehicle_registration_number"
-              ),
-              veh_description: await getVehicle_field(
-                vehicle,
-                "model_description"
-              ),
-              owner: creator_desc,
-              status: request.psrqtaut,
-              status_desc: status_desc,
-              title: notification.psnotttl,
-              content: notification.psnotbdy,
-            };
-
-            return returnSuccess(200, formatted, res);
-          } else {
-            console.log("i2go Vehicle Not Found");
-            return returnError(req, 500, "NORECORDFOUND", res);
-          }
-        })
-        .catch((err) => {
-          console.log("Get Vehicle Details Error", err);
+        if (!notification) {
+          console.log("Notification Not Found");
           return returnError(req, 500, "NORECORDFOUND", res);
-        });
+        }
+
+        // Format Response
+        let status_desc = await common.retrieveSpecificGenCodes(
+          req,
+          "APRV",
+          request.psrqtaut
+        );
+        if (status_desc && !_.isEmpty(status_desc.prgedesc))
+          status_desc = status_desc.prgedesc;
+        else status_desc = request.psrqtaut;
+
+        let formatted = {
+          request_id: request_id,
+          veh_chasis: await getVehicle_field(vehicle, "chassis_number"),
+          veh_no: await getVehicle_field(
+            vehicle,
+            "vehicle_registration_number"
+          ),
+          veh_description: await getVehicle_field(
+            vehicle,
+            "model_description"
+          ),
+          owner: requestor.psmbrnme,
+          status: request.psrqtaut,
+          status_desc: status_desc,
+          title: notification.psnotttl,
+          content: notification.psnotbdy,
+        };
+
+        return returnSuccess(200, formatted, res);
+      } else {
+        console.log("i2go Vehicle Not Found");
+        return returnError(req, 500, "NORECORDFOUND", res);
+      }
+
     } else return returnError(req, 500, "METHODUNAVAILABLE", res);
   }
 };
