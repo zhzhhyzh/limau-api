@@ -3529,6 +3529,26 @@ exports.list_main_driver = async (req, res) => {
     Authorization: "i2go-id " + member.psmbrptk,
   };
 
+  // Get Policy Information
+  let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, false, true, false, req.user.psmbruid).catch(err => {
+    console.log(
+      "Get Policy Information Error",
+      err && err.response
+        ? err.response.data
+          ? err.response.data
+          : err.response
+        : err
+    );
+    return "";
+  })
+  if (!policy_information || !policy_information.vehicle || _.isEmpty('' + policy_information.vehicle)) return returnSuccess(200, [], res);
+  let vehicle = policy_information.vehicle;
+  let vehicle_app_name = await vehicle_common.getVehicle_field(vehicle.attributes, "app_vehicle");
+  if (!vehicle_app_name) {
+    console.log("Vehicle no Name");
+    return returnSuccess(200, [], res);
+  }
+
   // Get List of Related BPs
   let bps_url =
     process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_list.url;
@@ -3561,6 +3581,7 @@ exports.list_main_driver = async (req, res) => {
       where: {
         psmbruid: req.user.psmbruid,
         psmdruid: bps[i].linkedBusinessPartner.self.id,
+        psvehnme: vehicle_app_name,
       }, raw: true
     });
 
@@ -3569,7 +3590,8 @@ exports.list_main_driver = async (req, res) => {
       bp_id: bps[i].linkedBusinessPartner.self.id,
       bp_name: bps[i].linkedBusinessPartner.fullName,
       relationship: bps[i].relationshipType.id,
-      nick_name: nickname ? nickname.psmbrnnm : bps[i].linkedBusinessPartner.fullName
+      nick_name: nickname ? nickname.psmbrnnm : bps[i].linkedBusinessPartner.fullName,
+      pending: nickname.psdnmsts == 'Y' ? "N" : "Y"
     })
   }
 
@@ -3620,6 +3642,7 @@ exports.list_main_driver = async (req, res) => {
       //name: main_driver.bp_name,
       name: main_driver.nick_name && !_.isEmpty(main_driver.nick_name) ? main_driver.nick_name : main_driver.bp_name,
       main_driver: "Y",
+      pending: main_driver.pending
     });
   }
 

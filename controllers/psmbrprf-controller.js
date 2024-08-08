@@ -1844,7 +1844,7 @@ exports.approve_request = async (req, res) => {
       let requestor = await psmbrprf.findOne({
         where: {
           psmbruid: approve_resp.requestor
-        }, raw: true, attributes: ['psmbrphn']
+        }, raw: true, attributes: ['psmbrphn', 'psmbreml']
       });
 
       // Get i2go Policy Information
@@ -1971,7 +1971,7 @@ exports.approve_request = async (req, res) => {
         });
         if (!template) return reject("TEMPLATENOTFOUND");
 
-        let receivers = await common.formatReceiver(requestor.psmbrphn, "PSH");
+        let receivers = await common.formatReceiver(requestor.psmbreml, "PSH");
         let members_with_lang = receivers.members_lang;
         let strangers = receivers.not_found;
 
