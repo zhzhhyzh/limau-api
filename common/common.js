@@ -2674,7 +2674,7 @@ async function writeRequestToMember(
         attributes: ["psmbrnme"],
       });
 
-      // Get Request Authorization Template
+      // Send Notification to Inform the Request is Rejected
       let template = await psnotipf.findOne({
         where: {
           psnotcde: "MDAUTREQ",
@@ -2684,39 +2684,22 @@ async function writeRequestToMember(
       });
       if (!template) return reject("TEMPLATENOTFOUND");
 
-      let msg = await formatTemplate(template, lang, {
+      let receivers = await formatReceiver(requestee.psmbreml, "PSH");
+      let members_with_lang = receivers.members_lang;
+      let strangers = receivers.not_found;
+
+      let toSend = await formatPushRecvContent(members_with_lang, template, {
         psrqtmbr: _requestor.psmbrnme,
         vehNo: request_info.veh_no,
+      }, {
+        id: ref
       });
-      if (!msg || _.isEmpty(msg.title)) {
-        msg = await formatTemplate("MDAUTREQ", 1, {
-          psrqtmbr: _requestor.psmbrnme,
-          vehNo: request_info.veh_no,
-        });
-      }
 
-      if (msg && !_.isEmpty(msg.title)) {
-        // Send Push Notification
-        // await general.onesignalAppPush(msg.title, msg.message, requestee, ref, "MDAUTREQ", "ADH", true, false);
-        await osSendPush([requestee], "", "MDAUTREQ", true, caller, ref, "", "ACTION", 'MDAUT', { request_id: ref }, "SYP");
-
-        // await send_push(
-        //   [requestee],
-        //   msg.title,
-        //   msg.msg,
-        //   msg.title,
-        //   false,
-        //   "ADH",
-        //   "MDAUTREQ",
-        //   true,
-        //   caller,
-        //   "ACTION",
-        //   { request_id: ref },
-        //   ref,
-        //   "MDAUT"
-        // );
-        return resolve(true);
-      } else return resolve(false);
+      await osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
+        console.log("Send Push Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
+        return resolve(false);
+      });
+      return resolve(true);
     } catch (err) {
       console.log(
         "Write Request Error (CATCH)",
