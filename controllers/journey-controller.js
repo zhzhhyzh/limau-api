@@ -359,7 +359,7 @@ exports.create_vehicle = async (req, res) => {
     req.body.ncd_transfer = req.body.ncd_transfer ? "Y" : "N";
     let veh_description = req.body.veh_description ? req.body.veh_description : "";
 
-    if (type != 'NEW') {
+    if (type != 'NEW' && type != "GAP") {
         let today = new Date();
         today.setHours(0, 0, 0, 0);
         if (!effective_date || _.isEmpty('' + effective_date)) {
@@ -381,8 +381,10 @@ exports.create_vehicle = async (req, res) => {
     }
 
     if (!customer_id || _.isEmpty(customer_id)) {
-        errors.customer_id = "FIELDISREQUIRED";
-        err_ind = true;
+        if (type == 'NEW' || type == 'TRANSFER') {
+            errors.customer_id = "FIELDISREQUIRED";
+            err_ind = true;
+        }
     }
 
     let member = await psmbrprf.findOne({
@@ -1563,8 +1565,8 @@ exports.create_vehicle = async (req, res) => {
             "productPlan": process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/",
             "holder": process.env.I2GO_BASE_URL + "/api/v3/business-partner-service/business-partners/" + req.body.customer_id + "/",
             "policyTerm": "Yearly",
-            "paymentScheme": "Yearly",
-            "recurrenceScheme": "Yearly",
+            "paymentScheme": "Monthly",
+            "recurrenceScheme": "Monthly",
             "progress": 20,
             "startDate": policy_startDate, //type == 'NEW' ? new Date() : new Date(effective_date),
             "headers": [
