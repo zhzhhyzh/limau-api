@@ -2553,7 +2553,7 @@ exports.view_vehicle_new = async (req, res) => {
       if (windscreen) policy_benefits.windscreen = await format_decimalToFixed(windscreen_sum_insured);
       else policy_benefits.windscreen = "0.00";
       if (special_perils) policy_benefits.special_perils = new_vehicle.sum_insured;
-      if (gap) policy_benefits.gap_sum_insured = await format_decimalToFixed(gap_sum_insured);
+      if (gap) policy_benefits.guaranteed_asset_protection = await format_decimalToFixed(gap_sum_insured);
       if (rsa_unlimited) policy_benefits.roadside_assistance_unlimited = "UNLIMITED";
       if (motorist_personal_accident) policy_benefits.motorist_personal_accident = await format_decimalToFixed(20000);
       if (llp) policy_benefits.llp = "UNLIMITED";
