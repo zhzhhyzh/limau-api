@@ -2695,7 +2695,7 @@ async function writeRequestToMember(
         request_id: ref
       });
 
-      await osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
+      await osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", ref, "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
         console.log("Send Push Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
         return resolve(false);
       });
