@@ -2422,7 +2422,9 @@ exports.view_vehicle_new = async (req, res) => {
       // Policy Information
       if (quotation && !_.isEmpty(quotation)) {
         new_vehicle.auto_debit = await getVehicle_field(quotation.attributes, "auto_debit");
+        new_vehicle.auto_debit = new_vehicle.auto_debit ? "Y" : "N"
       } else new_vehicle.auto_debit = "N"
+
       new_vehicle.sum_insured = await format_decimalToFixed(
         await getVehicle_field(vehicle_obj.attributes, "sum_insured_adjusted")
       );
@@ -2619,10 +2621,10 @@ exports.view_vehicle_new = async (req, res) => {
       let existing_schedule = await psmbrads.findOne({
         where: {
           psadssts: "Y",
-          psvehpol: policy.number
+          psvehpol: policy.self.id
         }, raw: true
       });
-      
+
       if (existing_schedule)
         new_vehicle.off_autodebit_schedule = {
           psadsfrd: existing_schedule.psadsfrd,
@@ -3095,14 +3097,17 @@ exports.get_pricing = async (req, res) => {
     let recurring = "";
     if (quotation.attributes && quotation.attributes.length > 0) {
       recurring = await getVehicle_field(quotation.attributes, "auto_debit", false);
+      recurring = recurring ? "Y" : "N";
     }
     let renewal = "";
     if (quotation.attributes && quotation.attributes.length > 0) {
       renewal = await getVehicle_field(quotation.attributes, "auto_renewal", false);
+      renewal = renewal ? "Y" : "N";
     }
     let utilize_credit = "";
     if (quotation.attributes && quotation.attributes.length > 0) {
       utilize_credit = await getVehicle_field(quotation.attributes, "utilize_credit", false);
+      utilize_credit = utilize_credit ? "Y" : "N";
     }
 
     let yearly = {
@@ -3156,9 +3161,9 @@ exports.get_pricing = async (req, res) => {
       financed_by: financed_by,
       effective_date: quotation.startDate,
       veh_reason: veh_reason,
-      auto_debit: _.isEmpty(recurring) ? false : recurring,
-      renewal: _.isEmpty(renewal) ? false : renewal,
-      utilize_credit: _.isEmpty(utilize_credit) ? false : utilize_credit,
+      auto_debit: _.isEmpty(recurring) ? "N" : recurring,
+      renewal: _.isEmpty(renewal) ? "N" : renewal,
+      utilize_credit: _.isEmpty(utilize_credit) ? "N" : utilize_credit,
       plan: quotation.paymentScheme == 'Monthly' ? "M" : "Y"
     };
 
@@ -3604,7 +3609,7 @@ exports.list_main_driver = async (req, res) => {
       bp_name: bps[i].linkedBusinessPartner.fullName,
       relationship: bps[i].relationshipType.id,
       nick_name: nickname ? nickname.psmbrnnm : bps[i].linkedBusinessPartner.fullName,
-      pending: nickname.psdnmsts == 'Y' ? "N" : "Y"
+      pending: nickname ? nickname.psdnmsts == 'Y' ? "N" : "Y" : "N"
     })
   }
 
@@ -7024,8 +7029,8 @@ exports.update_autodebit = async (req, res) => {
 
   let vehicle = await psmbrveh.findOne({
     where: {
-      psmbruid: req.user.psmbruid,
-      psvehnme: vehicle_id
+      // psmbruid: req.user.psmbruid,
+      psmbrvid: vehicle_id
     }, raw: true
   });
 
@@ -7072,7 +7077,7 @@ exports.update_autodebit = async (req, res) => {
       }
     }
 
-    if (!to_date || _.isEmpty('' + to_date)) {
+    if (to_date && !_.isEmpty('' + to_date)) {
       to_date = new Date(to_date);
       to_date.setHours(23, 59, 59, 999);
 
@@ -7293,7 +7298,7 @@ exports.vehicle_off_schedule = async (req, res) => {
 }
 
 exports.payment_history = async (req, res) => {
-  let policy_number = req.query.version_id ? req.query.version_id : "";
+  let policy_number = req.query.policy_number ? req.query.policy_number : "";
 
   let member = await psmbrprf.findOne({
     where: {
@@ -7324,7 +7329,24 @@ exports.payment_history = async (req, res) => {
     return "";
   })
 
-  return returnSuccess(200, { data: payment_history && payment_history.payments ? payment_history.payments : [] }, res);
+  let newRows = [];
+  if (payment_history && payment_history.payments.length > 0) {
+    for (var i = 0; i < payment_history.payments.length; i++) {
+      let obj = payment_history.payments[i];
+
+      newRows.push({
+        "policy_number": obj.policyNumber,
+        "paid_amount": await common.formatDecimal(obj.amount),
+        "payment_date": await common.formatDateTime(obj.paidAt, "12"),
+        "payment_method": obj.paymentMethod,
+        "payment_method_dsc": obj.paymentMethod,
+        "payment_type": obj.paymentType,
+        "status": obj.status
+      })
+    }
+  }
+
+  return returnSuccess(200, { data: newRows }, res);
 }
 
 function upload_document(document, attached_to, headers_i2go, member_id, special_name) {
