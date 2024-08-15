@@ -2604,7 +2604,6 @@ exports.view_vehicle_new = async (req, res) => {
 
       // Check Claim Status
       let claims = await claim_common.checkClaim(member.psmbruid, version_id, headers_i2go).catch(err => {
-
         return false;
       });
 
@@ -2615,6 +2614,20 @@ exports.view_vehicle_new = async (req, res) => {
         vehicle_obj.attributes,
         "vehicle_used_location_postcode"
       );
+
+      // Check Auto Debit Off Schedule
+      let existing_schedule = await psmbrads.findOne({
+        where: {
+          psadssts: "Y",
+          psvehpol: policy.number
+        }, raw: true
+      });
+      
+      if (existing_schedule)
+        new_vehicle.off_autodebit_schedule = {
+          psadsfrd: existing_schedule.psadsfrd,
+          psadstrd: existing_schedule.psadstrd,
+        }
 
       policies.push(new_vehicle);
     } else continue;
@@ -7007,7 +7020,6 @@ exports.update_autodebit = async (req, res) => {
 
   let action = req.body.action ? req.body.action : "";
 
-  let policy_id = "";
   if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
   let vehicle = await psmbrveh.findOne({
@@ -7017,7 +7029,10 @@ exports.update_autodebit = async (req, res) => {
     }, raw: true
   });
 
-  if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+  if (!vehicle) {
+    console.log("Vehicle Not Found");
+    return returnError(req, 500, "NORECORDFOUND", res);
+  }
 
   let existing_schedule = await psmbrads.findOne({
     where: {
@@ -7041,13 +7056,10 @@ exports.update_autodebit = async (req, res) => {
     errors.action = "INVALIDDATAVALUE"
   }
 
-  if (action == 'Y') {
+  if (action == 'N') {
     if (existing_schedule) return returnError(req, 500, "EXISTINGSCHEDULEXISTS", res);
 
-    if (!from_date || _.isEmpty('' + from_date)) {
-      err_ind = true;
-      errors.from_date = "FIELDISREQUIRED"
-    } else {
+    if (from_date && !_.isEmpty('' + from_date)) {
       from_date = new Date(from_date);
       from_date.setHours(0, 0, 0, 0);
 
@@ -7061,9 +7073,6 @@ exports.update_autodebit = async (req, res) => {
     }
 
     if (!to_date || _.isEmpty('' + to_date)) {
-      err_ind = true;
-      errors.to_date = "FIELDISREQUIRED"
-    } else {
       to_date = new Date(to_date);
       to_date.setHours(23, 59, 59, 999);
 
@@ -7084,8 +7093,6 @@ exports.update_autodebit = async (req, res) => {
         }
       }
     }
-  } else if (action == 'N') {
-    if (!existing_schedule) return returnError(req, 500, "NORECORDFOUND", res);
   }
 
   if (err_ind) return returnError(req, 400, errors, res);
@@ -7147,20 +7154,24 @@ exports.update_autodebit = async (req, res) => {
         psvehpol: vehicle.psvehpol
       }
 
-      if (action == 'Y') {
-        option.psadsfrd = from_date;
-        option.psadstrd = to_date;
-        option.psadsdat = new Date();
-        option.psadsref = uuidv4();
+      if (action == 'N') {
+        if (from_date && !_.isEmpty('' + from_date)) {
+          if (to_date && !_.isEmpty('' + to_date)) {
+            option.psadsfrd = from_date;
+            option.psadstrd = to_date;
+            option.psadsdat = new Date();
+            option.psadsref = uuidv4();
 
-        // Write Request
-        await psmbrads.create(option);
+            // Write Schedule
+            await psmbrads.create(option);
+          }
+        }
       } else {
-        option.psadscdt = new Date();
-        option.psadssts = 'N'
-
-        // Update Request
-        await psmbrads.update(option, {
+        // Off the Schedule
+        await psmbrads.update({
+          psadssts: "N",
+          psadscdt: new Date()
+        }, {
           where: {
             id: existing_schedule.id
           }
