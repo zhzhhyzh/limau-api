@@ -2424,7 +2424,7 @@ exports.view_vehicle_new = async (req, res) => {
         new_vehicle.auto_debit = await getVehicle_field(quotation.attributes, "auto_debit");
         new_vehicle.auto_debit = new_vehicle.auto_debit ? "Y" : "N"
       } else new_vehicle.auto_debit = "N"
-      
+
       new_vehicle.sum_insured = await format_decimalToFixed(
         await getVehicle_field(vehicle_obj.attributes, "sum_insured_adjusted")
       );
@@ -7298,7 +7298,7 @@ exports.vehicle_off_schedule = async (req, res) => {
 }
 
 exports.payment_history = async (req, res) => {
-  let policy_number = req.query.version_id ? req.query.version_id : "";
+  let policy_number = req.query.policy_number ? req.query.policy_number : "";
 
   let member = await psmbrprf.findOne({
     where: {
