@@ -1692,6 +1692,10 @@ exports.add_gap = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
+    // Find Quotation
+    let order = await get_quoted_amount(order_id, headers_i2go, req.user.psmbruid);
+    if (!order || _.isEmpty(order)) return returnError(req, 500, "NORECORDFOUND", res);
+
     // Find Vehicle
     let vehicle = await psmbrveh.findOne({
         where: {
@@ -1743,38 +1747,40 @@ exports.add_gap = async (req, res) => {
         // return returnError(req, 500, "UNEXPECTEDERROR", res);
     });
 
-    // Trigger Patch Rate API
-    let rate_path =
-        process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
-    rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
-    await common
-        .postAPI(
-            rate_path,
-            {
-                checkBusinessRules: true,
-                createNewVersion: false,
-                endorsementNote: false,
-                isMta: false,
-                saveToDb: true,
-                step: 0,
-            },
-            headers_i2go,
-            "C",
-            req.user.psmbruid,
-            "U"
-        )
-        .catch((err) => {
-            // console.log("Rate incomplete order error", err);
-            console.log(
-                "Rate incomplete order error",
-                err && err.response
-                    ? err.response.data
+    if (order.status == 'Incomplete') {
+        // Trigger Patch Rate API
+        let rate_path =
+            process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
+        rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
+        await common
+            .postAPI(
+                rate_path,
+                {
+                    checkBusinessRules: true,
+                    createNewVersion: false,
+                    endorsementNote: false,
+                    isMta: false,
+                    saveToDb: true,
+                    step: 0,
+                },
+                headers_i2go,
+                "C",
+                req.user.psmbruid,
+                "U"
+            )
+            .catch((err) => {
+                // console.log("Rate incomplete order error", err);
+                console.log(
+                    "Rate incomplete order error",
+                    err && err.response
                         ? err.response.data
-                        : err.response
-                    : err
-            );
-            return returnError(req, 500, "UNEXPECTEDERROR", res);
-        });
+                            ? err.response.data
+                            : err.response
+                        : err
+                );
+                return returnError(req, 500, "UNEXPECTEDERROR", res);
+            });
+    }
 
     return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
 }
