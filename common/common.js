@@ -12,7 +12,9 @@ const axios = require("axios");
 const puppeteer = require("puppeteer");
 const { degrees, PDFDocument, rgb, StandardFonts } = require("pdf-lib");
 const fsP = require("fs/promises");
-const shortUrl = require("node-url-shortener");
+// const shortUrl = require("node-url-shortener"); -- Issue
+const tinyUrl = require("tinyurl");
+
 const aws = require("aws-sdk");
 const yauzl = require('yauzl');
 const path = require("path");
@@ -3837,10 +3839,15 @@ async function retrieveTrncde(req, trncde) {
 
 async function shortenURL(url) {
   return new Promise((resolve, reject) => {
-    shortUrl.short(url, (err, new_url) => {
-      if (!err) return resolve(new_url);
-      else return reject(err);
-    });
+    tinyUrl.shorten(url, (result) => {
+      if (result.includes('Error')) return resolve(url);
+      else return resolve(result);
+    })
+
+    // shortUrl.short(url, (err, new_url) => {
+    //   if (!err) return resolve(new_url);
+    //   else return reject(err);
+    // });
   });
 }
 
