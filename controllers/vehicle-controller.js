@@ -7329,7 +7329,7 @@ exports.payment_history = async (req, res) => {
   };
 
   let get_payment_history_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_payment_history.url;
-  get_payment_history_path = get_payment_history_path.replace("user={{user}}&", "");
+  // get_payment_history_path = get_payment_history_path.replace("user={{user}}&", "");
   get_payment_history_path = get_payment_history_path.replace("{{policy_number}}", policy_number);
 
   let payment_history = await common.getAPI(get_payment_history_path, "", headers_i2go, req.user.psmbruid, "C", true).catch(err => {
