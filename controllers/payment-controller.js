@@ -30,7 +30,7 @@ exports.payment_history = async (req, res) => {
     Authorization: "i2go-id " + member.psmbrptk,
   };
 
-  let payment_history_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_payment_history.url;
+  let payment_history_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_payment_history_byUser.url;
   payment_history_url = payment_history_url.replace("{{user}}", member.psmbruid);
 
   let payment_history = await common.getAPI(payment_history_url, {}, headers_i2go, req.user.psmbruid, 'C', true).catch(err => {
