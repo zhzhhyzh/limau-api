@@ -322,24 +322,39 @@ exports.list_vehicles_new = async (req, res) => {
 
       let vehicle_id = "";
       if (!vehicle) {
-        if (!obj.version_id || _.isEmpty('' + obj.version_id)) continue;
+        //if (!obj.version_id && _.isEmpty('' + obj.version_id)) continue;
 
         // Patch back the vehicle
         let quotation_obj = {};
         let order_id = "";
         let vehicle_obj = {};
+        let policy = "";
+        let quotation = "";
+        if (obj.version_id && !_.isEmpty('' + obj.version_id)) {
+          policy = await vehicle_common.get_policy_information(headers_i2go, obj.version_id, true, true, true, req.user.psmbruid).catch(err => {
+            return "";
+          });
+        } else {
+          // Check if Able to get Quotation instead
+          quotation = await vehicle_common.get_quotation_information(headers_i2go, obj.order_id, req.user.psmbruid);
+        }
 
-        let policy = await vehicle_common.get_policy_information(headers_i2go, obj.version_id, true, true, true, req.user.psmbruid).catch(err => {
-          return "";
-        });
-
-        if (!policy || _.isEmpty(policy)) continue;
-        else {
+        if (!policy || _.isEmpty(policy)) {
+          if (!quotation || _.isEmpty(quotation)) continue;
+          else {
+            // Use Order Instead
+            quotation_obj = quotation;
+            order_id = obj.order_id;
+            vehicle_id = quotation.items[0].id;
+            vehicle_obj = quotation.items[0];
+          }
+        } else {
           quotation_obj = policy.order;
           order_id = policy.order.self.id;
           vehicle_id = policy.vehicle.self.id;
           vehicle_obj = policy.vehicle;
         }
+
 
         // Check Existing UUID
         let vehicle_app_name = "";
@@ -2422,7 +2437,9 @@ exports.view_vehicle_new = async (req, res) => {
       // Policy Information
       if (quotation && !_.isEmpty(quotation)) {
         new_vehicle.auto_debit = await getVehicle_field(quotation.attributes, "auto_debit");
+        new_vehicle.auto_debit = new_vehicle.auto_debit ? "Y" : "N"
       } else new_vehicle.auto_debit = "N"
+
       new_vehicle.sum_insured = await format_decimalToFixed(
         await getVehicle_field(vehicle_obj.attributes, "sum_insured_adjusted")
       );
@@ -2604,7 +2621,6 @@ exports.view_vehicle_new = async (req, res) => {
 
       // Check Claim Status
       let claims = await claim_common.checkClaim(member.psmbruid, version_id, headers_i2go).catch(err => {
-
         return false;
       });
 
@@ -2615,6 +2631,20 @@ exports.view_vehicle_new = async (req, res) => {
         vehicle_obj.attributes,
         "vehicle_used_location_postcode"
       );
+
+      // Check Auto Debit Off Schedule
+      let existing_schedule = await psmbrads.findOne({
+        where: {
+          psadssts: "Y",
+          psvehpol: policy.self.id
+        }, raw: true
+      });
+
+      if (existing_schedule)
+        new_vehicle.off_autodebit_schedule = {
+          psadsfrd: existing_schedule.psadsfrd,
+          psadstrd: existing_schedule.psadstrd,
+        }
 
       policies.push(new_vehicle);
     } else continue;
@@ -3082,14 +3112,17 @@ exports.get_pricing = async (req, res) => {
     let recurring = "";
     if (quotation.attributes && quotation.attributes.length > 0) {
       recurring = await getVehicle_field(quotation.attributes, "auto_debit", false);
+      recurring = recurring ? "Y" : "N";
     }
     let renewal = "";
     if (quotation.attributes && quotation.attributes.length > 0) {
       renewal = await getVehicle_field(quotation.attributes, "auto_renewal", false);
+      renewal = renewal ? "Y" : "N";
     }
     let utilize_credit = "";
     if (quotation.attributes && quotation.attributes.length > 0) {
       utilize_credit = await getVehicle_field(quotation.attributes, "utilize_credit", false);
+      utilize_credit = utilize_credit ? "Y" : "N";
     }
 
     let yearly = {
@@ -3143,9 +3176,9 @@ exports.get_pricing = async (req, res) => {
       financed_by: financed_by,
       effective_date: quotation.startDate,
       veh_reason: veh_reason,
-      auto_debit: _.isEmpty(recurring) ? false : recurring,
-      renewal: _.isEmpty(renewal) ? false : renewal,
-      utilize_credit: _.isEmpty(utilize_credit) ? false : utilize_credit,
+      auto_debit: _.isEmpty(recurring) ? "N" : recurring,
+      renewal: _.isEmpty(renewal) ? "N" : renewal,
+      utilize_credit: _.isEmpty(utilize_credit) ? "N" : utilize_credit,
       plan: quotation.paymentScheme == 'Monthly' ? "M" : "Y"
     };
 
@@ -3591,7 +3624,7 @@ exports.list_main_driver = async (req, res) => {
       bp_name: bps[i].linkedBusinessPartner.fullName,
       relationship: bps[i].relationshipType.id,
       nick_name: nickname ? nickname.psmbrnnm : bps[i].linkedBusinessPartner.fullName,
-      pending: nickname.psdnmsts == 'Y' ? "N" : "Y"
+      pending: nickname ? nickname.psdnmsts == 'Y' ? "N" : "Y" : "N"
     })
   }
 
@@ -7007,17 +7040,19 @@ exports.update_autodebit = async (req, res) => {
 
   let action = req.body.action ? req.body.action : "";
 
-  let policy_id = "";
   if (!vehicle_id || _.isEmpty(vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
   let vehicle = await psmbrveh.findOne({
     where: {
-      psmbruid: req.user.psmbruid,
-      psvehnme: vehicle_id
+      // psmbruid: req.user.psmbruid,
+      psmbrvid: vehicle_id
     }, raw: true
   });
 
-  if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+  if (!vehicle) {
+    console.log("Vehicle Not Found");
+    return returnError(req, 500, "NORECORDFOUND", res);
+  }
 
   let existing_schedule = await psmbrads.findOne({
     where: {
@@ -7041,13 +7076,10 @@ exports.update_autodebit = async (req, res) => {
     errors.action = "INVALIDDATAVALUE"
   }
 
-  if (action == 'Y') {
+  if (action == 'N') {
     if (existing_schedule) return returnError(req, 500, "EXISTINGSCHEDULEXISTS", res);
 
-    if (!from_date || _.isEmpty('' + from_date)) {
-      err_ind = true;
-      errors.from_date = "FIELDISREQUIRED"
-    } else {
+    if (from_date && !_.isEmpty('' + from_date)) {
       from_date = new Date(from_date);
       from_date.setHours(0, 0, 0, 0);
 
@@ -7060,10 +7092,7 @@ exports.update_autodebit = async (req, res) => {
       }
     }
 
-    if (!to_date || _.isEmpty('' + to_date)) {
-      err_ind = true;
-      errors.to_date = "FIELDISREQUIRED"
-    } else {
+    if (to_date && !_.isEmpty('' + to_date)) {
       to_date = new Date(to_date);
       to_date.setHours(23, 59, 59, 999);
 
@@ -7084,8 +7113,6 @@ exports.update_autodebit = async (req, res) => {
         }
       }
     }
-  } else if (action == 'N') {
-    if (!existing_schedule) return returnError(req, 500, "NORECORDFOUND", res);
   }
 
   if (err_ind) return returnError(req, 400, errors, res);
@@ -7147,20 +7174,24 @@ exports.update_autodebit = async (req, res) => {
         psvehpol: vehicle.psvehpol
       }
 
-      if (action == 'Y') {
-        option.psadsfrd = from_date;
-        option.psadstrd = to_date;
-        option.psadsdat = new Date();
-        option.psadsref = uuidv4();
+      if (action == 'N') {
+        if (from_date && !_.isEmpty('' + from_date)) {
+          if (to_date && !_.isEmpty('' + to_date)) {
+            option.psadsfrd = from_date;
+            option.psadstrd = to_date;
+            option.psadsdat = new Date();
+            option.psadsref = uuidv4();
 
-        // Write Request
-        await psmbrads.create(option);
+            // Write Schedule
+            await psmbrads.create(option);
+          }
+        }
       } else {
-        option.psadscdt = new Date();
-        option.psadssts = 'N'
-
-        // Update Request
-        await psmbrads.update(option, {
+        // Off the Schedule
+        await psmbrads.update({
+          psadssts: "N",
+          psadscdt: new Date()
+        }, {
           where: {
             id: existing_schedule.id
           }
@@ -7282,7 +7313,7 @@ exports.vehicle_off_schedule = async (req, res) => {
 }
 
 exports.payment_history = async (req, res) => {
-  let policy_number = req.query.version_id ? req.query.version_id : "";
+  let policy_number = req.query.policy_number ? req.query.policy_number : "";
 
   let member = await psmbrprf.findOne({
     where: {
@@ -7298,7 +7329,7 @@ exports.payment_history = async (req, res) => {
   };
 
   let get_payment_history_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_payment_history.url;
-  // get_payment_history_path = get_payment_history_path.replace("{{user}}", member.psmbrpid);
+  // get_payment_history_path = get_payment_history_path.replace("user={{user}}&", "");
   get_payment_history_path = get_payment_history_path.replace("{{policy_number}}", policy_number);
 
   let payment_history = await common.getAPI(get_payment_history_path, "", headers_i2go, req.user.psmbruid, "C", true).catch(err => {
@@ -7313,7 +7344,24 @@ exports.payment_history = async (req, res) => {
     return "";
   })
 
-  return returnSuccess(200, { data: payment_history && payment_history.payments ? payment_history.payments : [] }, res);
+  let newRows = [];
+  if (payment_history && payment_history.payments.length > 0) {
+    for (var i = 0; i < payment_history.payments.length; i++) {
+      let obj = payment_history.payments[i];
+
+      newRows.push({
+        "policy_number": obj.policyNumber,
+        "paid_amount": await common.formatDecimal(obj.amount),
+        "payment_date": await common.formatDateTime(obj.paidAt, "12"),
+        "payment_method": obj.paymentMethod,
+        "payment_method_dsc": obj.paymentMethod,
+        "payment_type": obj.paymentType,
+        "status": obj.status
+      })
+    }
+  }
+
+  return returnSuccess(200, { data: newRows }, res);
 }
 
 function upload_document(document, attached_to, headers_i2go, member_id, special_name) {

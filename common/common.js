@@ -12,7 +12,9 @@ const axios = require("axios");
 const puppeteer = require("puppeteer");
 const { degrees, PDFDocument, rgb, StandardFonts } = require("pdf-lib");
 const fsP = require("fs/promises");
-const shortUrl = require("node-url-shortener");
+// const shortUrl = require("node-url-shortener"); -- Issue
+const tinyUrl = require("tinyurl");
+
 const aws = require("aws-sdk");
 const yauzl = require('yauzl');
 const path = require("path");
@@ -983,13 +985,14 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
     let ref = "";
     logging("ROUTING", "Request [" + new Date().toLocaleString() + "] GET :" + url);
     if (!no_log) {
+      // Write Outgoing Log
       ref = await writeLog(
         "hostname",
         url,
         caller,
         callerType,
         "C",
-        body, header
+        body, header, "GET"
       ).catch(async (err) => {
         //Write Log Error
         logging("ERR", err);
@@ -1004,25 +1007,41 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
         params: body,
       })
       .then(async (response) => {
+        let status = response.Status ? response.Status : response.status ? response.status : "";
+
         response = response.data;
+
         // Write Response Log
         if (ref && !no_log)
-          await updateLog(
-            response.Status,
-            ref,
-            response.Result
-              ? JSON.stringify(response.Result)
-              : response.data
-                ? JSON.stringify(response.data)
-                : JSON.stringify(response),
+          await writeResponseLog(ref, url, response.Result
+            ? JSON.stringify(response.Result)
+            : response.data
+              ? JSON.stringify(response.data)
+              : "",
+            status,
             response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
             response.Errors ? response.Errors : "",
-            "C"
+            "C", caller, callerType, header, "GET"
           );
         logging("ROUTING", "Response [" + new Date().toLocaleString() + "] GET :" + url);
         return resolve(response);
       })
-      .catch((err) => {
+      .catch(async (err) => {
+        if (ref && !no_log) {
+          await writeResponseLog(ref, url, "",
+            err.response && err.response.Status ? err.response.Status : "500",
+            err.response && err.response.Errors && err.response.Errors.length > 0
+              ? "APIERROR"
+              : "",
+            err.response && err.response.Result
+              ? JSON.stringify(err.response.Result)
+              : err.response && err.response.data
+                ? JSON.stringify(err.response.data)
+                : "",
+            "C", caller, callerType, header, "GET"
+          );
+        }
+
         return reject(err);
       });
   });
@@ -3837,10 +3856,15 @@ async function retrieveTrncde(req, trncde) {
 
 async function shortenURL(url) {
   return new Promise((resolve, reject) => {
-    shortUrl.short(url, (err, new_url) => {
-      if (!err) return resolve(new_url);
-      else return reject(err);
-    });
+    tinyUrl.shorten(url, (result) => {
+      if (result.includes('Error')) return resolve(url);
+      else return resolve(result);
+    })
+
+    // shortUrl.short(url, (err, new_url) => {
+    //   if (!err) return resolve(new_url);
+    //   else return reject(err);
+    // });
   });
 }
 

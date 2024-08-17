@@ -2140,12 +2140,11 @@ exports.get_referral_message = async (req, res) => {
     message = message.replace(/&gt;/g, ">");
     message = message.replace(/&nbsp;/g, " ");
 
-    let regex = /https?:\/\/[^\s]+/g;
+    let regex = /<?(https?:\/\/[^\s>]+|www\.[^\s>]+)>?/g;
     let hyperlinks = message.match(regex);
     for (var i = 0; i < hyperlinks.length; i++) {
       let obj = hyperlinks[i];
-      obj = obj.replaceAll(/</gi, "");
-      obj = obj.replaceAll(/>/gi, "");
+      obj = obj.replace(/[<>]/g, "");
 
       let newLink = await common.shortenURL(obj).catch((err) => {
         console.log("Error Shortened URL", err);
