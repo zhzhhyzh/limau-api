@@ -322,24 +322,39 @@ exports.list_vehicles_new = async (req, res) => {
 
       let vehicle_id = "";
       if (!vehicle) {
-        if (!obj.version_id || _.isEmpty('' + obj.version_id)) continue;
+        //if (!obj.version_id && _.isEmpty('' + obj.version_id)) continue;
 
         // Patch back the vehicle
         let quotation_obj = {};
         let order_id = "";
         let vehicle_obj = {};
+        let policy = "";
+        let quotation = "";
+        if (obj.version_id && !_.isEmpty('' + obj.version_id)) {
+          policy = await vehicle_common.get_policy_information(headers_i2go, obj.version_id, true, true, true, req.user.psmbruid).catch(err => {
+            return "";
+          });
+        } else {
+          // Check if Able to get Quotation instead
+          quotation = await vehicle_common.get_quotation_information(headers_i2go, obj.order_id, req.user.psmbruid);
+        }
 
-        let policy = await vehicle_common.get_policy_information(headers_i2go, obj.version_id, true, true, true, req.user.psmbruid).catch(err => {
-          return "";
-        });
-
-        if (!policy || _.isEmpty(policy)) continue;
-        else {
+        if (!policy || _.isEmpty(policy)) {
+          if (!quotation || _.isEmpty(quotation)) continue;
+          else {
+            // Use Order Instead
+            quotation_obj = quotation;
+            order_id = obj.order_id;
+            vehicle_id = quotation.items[0].id;
+            vehicle_obj = quotation.items[0];
+          }
+        } else {
           quotation_obj = policy.order;
           order_id = policy.order.self.id;
           vehicle_id = policy.vehicle.self.id;
           vehicle_obj = policy.vehicle;
         }
+
 
         // Check Existing UUID
         let vehicle_app_name = "";
@@ -7314,7 +7329,7 @@ exports.payment_history = async (req, res) => {
   };
 
   let get_payment_history_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_payment_history.url;
-  // get_payment_history_path = get_payment_history_path.replace("{{user}}", member.psmbrpid);
+  get_payment_history_path = get_payment_history_path.replace("user={{user}}&", "");
   get_payment_history_path = get_payment_history_path.replace("{{policy_number}}", policy_number);
 
   let payment_history = await common.getAPI(get_payment_history_path, "", headers_i2go, req.user.psmbruid, "C", true).catch(err => {

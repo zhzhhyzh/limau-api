@@ -278,7 +278,7 @@ function create_vehicle_object(vehicle_i2go, holder_id, member_id, order_id, hea
     if (vehicle_style && !_.isEmpty(vehicle_style.veh_style)) veh_style = vehicle_style.veh_style;
     let vehicle_nickname = member_id + '-' + veh_make + '-' + veh_model + '-' + veh_year;
 
-    let app_vehicle = vehicle_app_name && !_.isEmpty(vehicle_app_name) ? vehicle_app_name : uuidv4();
+    let app_vehicle = vehicle_app_name && !_.isEmpty('' + vehicle_app_name) ? vehicle_app_name : uuidv4();
     await psmbrveh.create({
       psvehnme: app_vehicle,
       psownuid: holder_id,
@@ -610,24 +610,23 @@ function group_vehicle(orders, i2go_token, member_id) {
           }
         }
 
-        if (app_vehicle && !_.isEmpty(app_vehicle)) {
-          grouped_item.push({
-            type: obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type,
-            sub_type: obj.type == 'CoverNote' ? obj.item && obj.item.number.indexOf("GAP") != -1 ? "GAP" : "Policy" : "",
-            number: obj.number,
-            vehicle_id: app_vehicle,
-            order_id: obj.type == 'Quotation' ? id : "",
-            version_id: obj.type == 'Policy' || obj.type == 'CoverNote' ? id : "",
-            vehicle: obj.item,
-            position: await assign_position(obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type),
-            amount: obj.amount ? obj.amount : "0.00",
-            nextRenewalDate: obj.nextRenewalDate ? obj.nextRenewalDate : "",
-            quotations: quotations,
-            policy_start: policy_start,
-            policy_end: policy_end,
-            holder_id: policy_holder
-          })
-        }
+        grouped_item.push({
+          type: obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type,
+          sub_type: obj.type == 'CoverNote' ? obj.item && obj.item.number.indexOf("GAP") != -1 ? "GAP" : "Policy" : "",
+          number: obj.number,
+          vehicle_id: app_vehicle ? app_vehicle : false,
+          order_id: obj.type == 'Quotation' ? id : "",
+          version_id: obj.type == 'Policy' || obj.type == 'CoverNote' ? id : "",
+          vehicle: obj.item,
+          position: await assign_position(obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type),
+          amount: obj.amount ? obj.amount : "0.00",
+          nextRenewalDate: obj.nextRenewalDate ? obj.nextRenewalDate : "",
+          quotations: quotations,
+          policy_start: policy_start,
+          policy_end: policy_end,
+          holder_id: policy_holder
+        })
+
       }
     }
 
