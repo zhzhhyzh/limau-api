@@ -11,6 +11,11 @@ module.exports = (sequelize, Sequelize) => {
             defaultValue: ""
             // Driver ID -- I2Go BP ID
         },
+        psvehnme: {
+            type: Sequelize.STRING(255),
+            allowNull: false
+            // Vehicle Name
+        },
         psmbrnme: {
             type: Sequelize.STRING(255),
             defaultValue: ""
@@ -20,13 +25,18 @@ module.exports = (sequelize, Sequelize) => {
             type: Sequelize.STRING(255),
             defaultValue: ""
             // Member Nickname
+        },
+        psdnmsts: {
+            type: Sequelize.STRING(10),
+            defaultValue: "Y"
+            // Status - YESORNO
         }
     }, { freezeTableName: true },
         {
             indexes: [
                 {
                     unique: true,
-                    fields: ['psmbruid']
+                    fields: ['psmbruid', 'psvehnme']
                 }
             ]
         });

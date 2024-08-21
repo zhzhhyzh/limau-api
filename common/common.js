@@ -12,7 +12,9 @@ const axios = require("axios");
 const puppeteer = require("puppeteer");
 const { degrees, PDFDocument, rgb, StandardFonts } = require("pdf-lib");
 const fsP = require("fs/promises");
-const shortUrl = require("node-url-shortener");
+// const shortUrl = require("node-url-shortener"); -- Issue
+const tinyUrl = require("tinyurl");
+
 const aws = require("aws-sdk");
 const yauzl = require('yauzl');
 const path = require("path");
@@ -983,13 +985,14 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
     let ref = "";
     logging("ROUTING", "Request [" + new Date().toLocaleString() + "] GET :" + url);
     if (!no_log) {
+      // Write Outgoing Log
       ref = await writeLog(
         "hostname",
         url,
         caller,
         callerType,
         "C",
-        body, header
+        body, header, "GET"
       ).catch(async (err) => {
         //Write Log Error
         logging("ERR", err);
@@ -1004,25 +1007,41 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
         params: body,
       })
       .then(async (response) => {
+        let status = response.Status ? response.Status : response.status ? response.status : "";
+
         response = response.data;
+
         // Write Response Log
         if (ref && !no_log)
-          await updateLog(
-            response.Status,
-            ref,
-            response.Result
-              ? JSON.stringify(response.Result)
-              : response.data
-                ? JSON.stringify(response.data)
-                : JSON.stringify(response),
+          await writeResponseLog(ref, url, response.Result
+            ? JSON.stringify(response.Result)
+            : response.data
+              ? JSON.stringify(response.data)
+              : "",
+            status,
             response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
             response.Errors ? response.Errors : "",
-            "C"
+            "C", caller, callerType, header, "GET"
           );
         logging("ROUTING", "Response [" + new Date().toLocaleString() + "] GET :" + url);
         return resolve(response);
       })
-      .catch((err) => {
+      .catch(async (err) => {
+        if (ref && !no_log) {
+          await writeResponseLog(ref, url, "",
+            err.response && err.response.Status ? err.response.Status : "500",
+            err.response && err.response.Errors && err.response.Errors.length > 0
+              ? "APIERROR"
+              : "",
+            err.response && err.response.Result
+              ? JSON.stringify(err.response.Result)
+              : err.response && err.response.data
+                ? JSON.stringify(err.response.data)
+                : "",
+            "C", caller, callerType, header, "GET"
+          );
+        }
+
         return reject(err);
       });
   });
@@ -2674,7 +2693,7 @@ async function writeRequestToMember(
         attributes: ["psmbrnme"],
       });
 
-      // Get Request Authorization Template
+      // Send Notification to Inform the Request is Rejected
       let template = await psnotipf.findOne({
         where: {
           psnotcde: "MDAUTREQ",
@@ -2684,39 +2703,22 @@ async function writeRequestToMember(
       });
       if (!template) return reject("TEMPLATENOTFOUND");
 
-      let msg = await formatTemplate(template, lang, {
+      let receivers = await formatReceiver(requestee.psmbreml, "PSH");
+      let members_with_lang = receivers.members_lang;
+      let strangers = receivers.not_found;
+
+      let toSend = await formatPushRecvContent(members_with_lang, template, {
         psrqtmbr: _requestor.psmbrnme,
         vehNo: request_info.veh_no,
+      }, {
+        request_id: ref
       });
-      if (!msg || _.isEmpty(msg.title)) {
-        msg = await formatTemplate("MDAUTREQ", 1, {
-          psrqtmbr: _requestor.psmbrnme,
-          vehNo: request_info.veh_no,
-        });
-      }
 
-      if (msg && !_.isEmpty(msg.title)) {
-        // Send Push Notification
-        // await general.onesignalAppPush(msg.title, msg.message, requestee, ref, "MDAUTREQ", "ADH", true, false);
-        await osSendPush([requestee], "", "MDAUTREQ", true, caller, ref, "", "ACTION", 'MDAUT', { request_id: ref }, "SYP");
-
-        // await send_push(
-        //   [requestee],
-        //   msg.title,
-        //   msg.msg,
-        //   msg.title,
-        //   false,
-        //   "ADH",
-        //   "MDAUTREQ",
-        //   true,
-        //   caller,
-        //   "ACTION",
-        //   { request_id: ref },
-        //   ref,
-        //   "MDAUT"
-        // );
-        return resolve(true);
-      } else return resolve(false);
+      await osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", ref, "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
+        console.log("Send Push Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
+        return resolve(false);
+      });
+      return resolve(true);
     } catch (err) {
       console.log(
         "Write Request Error (CATCH)",
@@ -2758,8 +2760,8 @@ async function authorizeRequest(request_ref, action, member_id) {
         }
       );
       if (action == "APV")
-        return resolve({ approved: true, id: request.psrqtkey });
-      else return resolve({ approved: false, id: request.psrqtkey });
+        return resolve({ approved: true, id: request.psrqtkey, requestor: request.psrqtmbr });
+      else return resolve({ approved: false, id: request.psrqtkey, requestor: request.psrqtmbr });
     }
   });
 }
@@ -2964,6 +2966,10 @@ async function formatPushRecvContent(receiver, template, incoming, payload) {
 
         if (typeof payload == "string" && payload != "") {
           payload = JSON.parse(payload);
+        }
+
+        if(_.isEmpty(payload)){
+          payload = {};
         }
 
         for (var j = 0; j < template.pskeybdy.body.length; j++) {
@@ -3854,10 +3860,15 @@ async function retrieveTrncde(req, trncde) {
 
 async function shortenURL(url) {
   return new Promise((resolve, reject) => {
-    shortUrl.short(url, (err, new_url) => {
-      if (!err) return resolve(new_url);
-      else return reject(err);
-    });
+    tinyUrl.shorten(url, (result) => {
+      if (result.includes('Error')) return resolve(url);
+      else return resolve(result);
+    })
+
+    // shortUrl.short(url, (err, new_url) => {
+    //   if (!err) return resolve(new_url);
+    //   else return reject(err);
+    // });
   });
 }
 

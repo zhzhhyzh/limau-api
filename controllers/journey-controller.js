@@ -359,7 +359,7 @@ exports.create_vehicle = async (req, res) => {
     req.body.ncd_transfer = req.body.ncd_transfer ? "Y" : "N";
     let veh_description = req.body.veh_description ? req.body.veh_description : "";
 
-    if (type != 'NEW') {
+    if (type != 'NEW' && type != "GAP") {
         let today = new Date();
         today.setHours(0, 0, 0, 0);
         if (!effective_date || _.isEmpty('' + effective_date)) {
@@ -381,8 +381,10 @@ exports.create_vehicle = async (req, res) => {
     }
 
     if (!customer_id || _.isEmpty(customer_id)) {
-        errors.customer_id = "FIELDISREQUIRED";
-        err_ind = true;
+        if (type == 'NEW' || type == 'TRANSFER') {
+            errors.customer_id = "FIELDISREQUIRED";
+            err_ind = true;
+        }
     }
 
     let member = await psmbrprf.findOne({
@@ -1563,8 +1565,8 @@ exports.create_vehicle = async (req, res) => {
             "productPlan": process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/",
             "holder": process.env.I2GO_BASE_URL + "/api/v3/business-partner-service/business-partners/" + req.body.customer_id + "/",
             "policyTerm": "Yearly",
-            "paymentScheme": "Yearly",
-            "recurrenceScheme": "Yearly",
+            "paymentScheme": "Monthly",
+            "recurrenceScheme": "Monthly",
             "progress": 20,
             "startDate": policy_startDate, //type == 'NEW' ? new Date() : new Date(effective_date),
             "headers": [
@@ -1690,6 +1692,10 @@ exports.add_gap = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
+    // Find Quotation
+    let order = await get_quoted_amount(order_id, headers_i2go, req.user.psmbruid);
+    if (!order || _.isEmpty(order)) return returnError(req, 500, "NORECORDFOUND", res);
+
     // Find Vehicle
     let vehicle = await psmbrveh.findOne({
         where: {
@@ -1741,38 +1747,40 @@ exports.add_gap = async (req, res) => {
         // return returnError(req, 500, "UNEXPECTEDERROR", res);
     });
 
-    // Trigger Patch Rate API
-    let rate_path =
-        process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
-    rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
-    await common
-        .postAPI(
-            rate_path,
-            {
-                checkBusinessRules: true,
-                createNewVersion: false,
-                endorsementNote: false,
-                isMta: false,
-                saveToDb: true,
-                step: 0,
-            },
-            headers_i2go,
-            "C",
-            req.user.psmbruid,
-            "U"
-        )
-        .catch((err) => {
-            // console.log("Rate incomplete order error", err);
-            console.log(
-                "Rate incomplete order error",
-                err && err.response
-                    ? err.response.data
+    if (order.status == 'Incomplete') {
+        // Trigger Patch Rate API
+        let rate_path =
+            process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
+        rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
+        await common
+            .postAPI(
+                rate_path,
+                {
+                    checkBusinessRules: true,
+                    createNewVersion: false,
+                    endorsementNote: false,
+                    isMta: false,
+                    saveToDb: true,
+                    step: 0,
+                },
+                headers_i2go,
+                "C",
+                req.user.psmbruid,
+                "U"
+            )
+            .catch((err) => {
+                // console.log("Rate incomplete order error", err);
+                console.log(
+                    "Rate incomplete order error",
+                    err && err.response
                         ? err.response.data
-                        : err.response
-                    : err
-            );
-            return returnError(req, 500, "UNEXPECTEDERROR", res);
-        });
+                            ? err.response.data
+                            : err.response
+                        : err
+                );
+                return returnError(req, 500, "UNEXPECTEDERROR", res);
+            });
+    }
 
     return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
 }

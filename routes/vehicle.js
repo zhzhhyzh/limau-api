@@ -136,4 +136,19 @@ router.post("/update_autodebit", authenticateRoute, vehicle.update_autodebit);
 // @access  Private
 router.get("/autodebit_schedule", authenticateRoute, vehicle.autodebit_schedule);
 
+// @route   GET api/vehicle/list_partners
+// @desc    List Policy Related Partners
+// @access  Private
+router.get("/list_partners", authenticateRoute, vehicle.list_partners);
+
+// @route   GET api/vehicle/vehicle_image
+// @desc    Get Vehicle Image
+// @access  Private
+router.get("/vehicle_image", authenticateRoute, vehicle.get_vehicle_image);
+
+// @route   GET api/vehicle/payment_history
+// @desc    Get Payment History
+// @access  Private
+router.get("/payment_history", authenticateRoute, vehicle.payment_history);
+
 module.exports = router;
