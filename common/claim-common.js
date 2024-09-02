@@ -69,8 +69,8 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
         let claimHistoryArr = claimObj.extraData.statusHistory || [];
         let completeArr = [];
         if (claimHistoryArr.length > 0) {
-          for (var i = 0; i < claimHistoryArr.length; i++) {
-            let claimArrObj = claimHistoryArr[i];
+          for (var z = 0; z < claimHistoryArr.length; z++) {
+            let claimArrObj = claimHistoryArr[z];
 
             if (claimArrObj.status == "Incoming") {
               completeArr.push({
