@@ -116,6 +116,8 @@ function uploadS3Object(docmas_object, destination) {
       }
       if (data) {
         console.log('Upload Success', data.Location);
+        // Remove Temporary File
+        fs.unlinkSync(filePath);
         return resolve(true);
       }
     });
@@ -267,6 +269,9 @@ function path_mapping(type) {
         break;
       case "9":
         path = constant.contentDocumentPath;
+        break;
+      case "10":
+        path = constant.reportPath;
         break;
       default: break;
     }

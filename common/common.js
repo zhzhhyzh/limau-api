@@ -12,7 +12,9 @@ const axios = require("axios");
 const puppeteer = require("puppeteer");
 const { degrees, PDFDocument, rgb, StandardFonts } = require("pdf-lib");
 const fsP = require("fs/promises");
-const shortUrl = require("node-url-shortener");
+// const shortUrl = require("node-url-shortener"); -- Issue
+const tinyUrl = require("tinyurl");
+
 const aws = require("aws-sdk");
 const yauzl = require('yauzl');
 const path = require("path");
@@ -542,22 +544,31 @@ async function redisSet(key, value) {
   });
 }
 
-async function formatDate(value, separator) {
+async function formatDate(value, separator, type) {
   return new Promise((resolve, reject) => {
     try {
       let date = new Date(value);
-      if (date && !isNaN(date.getTime()))
-        return resolve(
-          _.padStart(
-            _.padStart(date.getDate(), 2, "0") +
-            separator +
+      if (date && !isNaN(date.getTime())) {
+        if (type && type == 'YMD') {
+          return resolve(
+            date.getFullYear() + separator +
             _.padStart(date.getMonth() + 1, 2, "0") +
-            separator +
-            date.getFullYear(),
-            2,
-            "0"
-          )
-        );
+            separator + _.padStart(date.getDate(), 2, "0")
+          );
+        } else {
+          return resolve(
+            _.padStart(
+              _.padStart(date.getDate(), 2, "0") +
+              separator +
+              _.padStart(date.getMonth() + 1, 2, "0") +
+              separator +
+              date.getFullYear(),
+              2,
+              "0"
+            )
+          );
+        }
+      }
       else return resolve("");
     } catch (err) {
       return resolve(value);
@@ -974,13 +985,14 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
     let ref = "";
     logging("ROUTING", "Request [" + new Date().toLocaleString() + "] GET :" + url);
     if (!no_log) {
+      // Write Outgoing Log
       ref = await writeLog(
         "hostname",
         url,
         caller,
         callerType,
         "C",
-        body, header
+        body, header, "GET"
       ).catch(async (err) => {
         //Write Log Error
         logging("ERR", err);
@@ -995,25 +1007,41 @@ async function getAPI(url, body, header, caller, callerType, no_log) {
         params: body,
       })
       .then(async (response) => {
+        let status = response.Status ? response.Status : response.status ? response.status : "";
+
         response = response.data;
+
         // Write Response Log
         if (ref && !no_log)
-          await updateLog(
-            response.Status,
-            ref,
-            response.Result
-              ? JSON.stringify(response.Result)
-              : response.data
-                ? JSON.stringify(response.data)
-                : JSON.stringify(response),
+          await writeResponseLog(ref, url, response.Result
+            ? JSON.stringify(response.Result)
+            : response.data
+              ? JSON.stringify(response.data)
+              : "",
+            status,
             response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
             response.Errors ? response.Errors : "",
-            "C"
+            "C", caller, callerType, header, "GET"
           );
         logging("ROUTING", "Response [" + new Date().toLocaleString() + "] GET :" + url);
         return resolve(response);
       })
-      .catch((err) => {
+      .catch(async (err) => {
+        if (ref && !no_log) {
+          await writeResponseLog(ref, url, "",
+            err.response && err.response.Status ? err.response.Status : "500",
+            err.response && err.response.Errors && err.response.Errors.length > 0
+              ? "APIERROR"
+              : "",
+            err.response && err.response.Result
+              ? JSON.stringify(err.response.Result)
+              : err.response && err.response.data
+                ? JSON.stringify(err.response.data)
+                : "",
+            "C", caller, callerType, header, "GET"
+          );
+        }
+
         return reject(err);
       });
   });
@@ -1073,14 +1101,16 @@ async function postAPI(url, body, header, caller, callerType, method) {
           })
           .catch(async (err) => {
             if (ref)
-              await writeResponseLog(ref, url, response.Result
-                ? JSON.stringify(response.Result)
-                : response.data
-                  ? JSON.stringify(response.data)
+              await writeResponseLog(ref, url, "",
+                err.response && err.response.Status ? err.response.Status : "500",
+                err.response && err.response.Errors && err.response.Errors.length > 0
+                  ? "APIERROR"
                   : "",
-                response.Status,
-                response.Errors && response.Errors.length > 0 ? "APIERROR" : "",
-                response.Errors ? response.Errors : "",
+                err.response && err.response.Result
+                  ? JSON.stringify(err.response.Result)
+                  : err.response && err.response.data
+                    ? JSON.stringify(err.response.data)
+                    : "",
                 "C", caller, callerType, header, "PUT"
               );
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Put :" + url);
@@ -1119,21 +1149,20 @@ async function postAPI(url, body, header, caller, callerType, method) {
             return resolve(response);
           })
           .catch(async (err) => {
-            if (ref)
-              await updateLog(
-                err.response.Status,
-                ref,
-                err.response.Result
-                  ? JSON.stringify(err.response.Result)
-                  : err.response.data
-                    ? JSON.stringify(err.response.data)
-                    : "",
-                err.response.Errors && err.response.Errors.length > 0
+            if (ref) {
+              await writeResponseLog(ref, url, "",
+                err.response && err.response.Status ? err.response.Status : "500",
+                err.response && err.response.Errors && err.response.Errors.length > 0
                   ? "APIERROR"
                   : "",
-                err.response.Errors ? err.response.Errors : "",
-                "C"
+                err.response && err.response.Result
+                  ? JSON.stringify(err.response.Result)
+                  : err.response && err.response.data
+                    ? JSON.stringify(err.response.data)
+                    : "",
+                "C", caller, callerType, header, "PUT"
               );
+            }
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Patch :" + url);
             return reject(err);
           });
@@ -1171,6 +1200,21 @@ async function postAPI(url, body, header, caller, callerType, method) {
             return resolve(true);
           })
           .catch(async (err) => {
+            if (ref) {
+              await writeResponseLog(ref, url, "",
+                err.response && err.response.Status ? err.response.Status : "500",
+                err.response && err.response.Errors && err.response.Errors.length > 0
+                  ? "APIERROR"
+                  : "",
+                err.response && err.response.Result
+                  ? JSON.stringify(err.response.Result)
+                  : err.response && err.response.data
+                    ? JSON.stringify(err.response.data)
+                    : "",
+                "C", caller, callerType, header, "PUT"
+              );
+            }
+
             logging("ROUTING", "Error [" + new Date().toLocaleString() + "] Delete :" + url);
             return reject(err);
           });
@@ -1209,21 +1253,20 @@ async function postAPI(url, body, header, caller, callerType, method) {
           return resolve(response);
         })
         .catch(async (err) => {
-          if (ref)
-            await updateLog(
-              err.response.Status ? err.response.Status : "500",
-              ref,
-              err.response.Result
-                ? JSON.stringify(err.response.Result)
-                : err.response.data
-                  ? JSON.stringify(err.response.data)
-                  : "",
-              err.response.Errors && err.response.Errors.length > 0
+          if (ref) {
+            await writeResponseLog(ref, url, "",
+              err.response && err.response.Status ? err.response.Status : "500",
+              err.response && err.response.Errors && err.response.Errors.length > 0
                 ? "APIERROR"
                 : "",
-              err.response.Errors ? err.response.Errors : "",
-              "C"
+              err.response && err.response.Result
+                ? JSON.stringify(err.response.Result)
+                : err.response && err.response.data
+                  ? JSON.stringify(err.response.data)
+                  : "",
+              "C", caller, callerType, header, "PUT"
             );
+          }
           logging("ROUTING", "Error [" + new Date().toLocaleString() + "] POST :" + url);
           return reject(err);
         });
@@ -1545,15 +1588,24 @@ async function retrieveFile(filename) {
       });
       if (file) {
         // Format Path
-        let DIR = "";
-        if (file.psdoctyp == "1") DIR = constant.documentTempPath;
-        else if (file.psdoctyp == "2")
-          DIR = constant.notificationAttachmentPath;
-        else if (file.psdoctyp == "3") DIR = constant.notificationImagePath;
-        else if (file.psdoctyp == "4") DIR = constant.emailAttachmentPath;
+        // let DIR = "";
+        // if (file.psdoctyp == "1") DIR = constant.documentTempPath;
+        // else if (file.psdoctyp == "2")
+        //   DIR = constant.notificationAttachmentPath;
+        // else if (file.psdoctyp == "3") DIR = constant.notificationImagePath;
+        // else if (file.psdoctyp == "4") DIR = constant.emailAttachmentPath;
 
-        if (!fs.existsSync(DIR + filename)) return reject("DOCUMENTNOTFOUND");
-        else return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: DIR + filename });
+        // if (!fs.existsSync(DIR + filename)) return reject("DOCUMENTNOTFOUND");
+        // else return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: DIR + filename });
+
+        let url = await file_common.generateS3URL(filename, false).catch(err => {
+          console.log("Retrieve File Error: ", err);
+        });
+        if (url && url != "") {
+          return resolve({ name: file.psdoconm, sysname: file.psdocfnm, path: url });
+        } else {
+          return reject("DOCUMENTNOTFOUND");
+        }
       } else return reject("DOCUMENTNOTFOUND");
     } catch (err) {
       return reject(err);
@@ -2641,7 +2693,7 @@ async function writeRequestToMember(
         attributes: ["psmbrnme"],
       });
 
-      // Get Request Authorization Template
+      // Send Notification to Inform the Request is Rejected
       let template = await psnotipf.findOne({
         where: {
           psnotcde: "MDAUTREQ",
@@ -2651,39 +2703,22 @@ async function writeRequestToMember(
       });
       if (!template) return reject("TEMPLATENOTFOUND");
 
-      let msg = await formatTemplate(template, lang, {
+      let receivers = await formatReceiver(requestee.psmbreml, "PSH");
+      let members_with_lang = receivers.members_lang;
+      let strangers = receivers.not_found;
+
+      let toSend = await formatPushRecvContent(members_with_lang, template, {
         psrqtmbr: _requestor.psmbrnme,
         vehNo: request_info.veh_no,
+      }, {
+        request_id: ref
       });
-      if (!msg || _.isEmpty(msg.title)) {
-        msg = await formatTemplate("MDAUTREQ", 1, {
-          psrqtmbr: _requestor.psmbrnme,
-          vehNo: request_info.veh_no,
-        });
-      }
 
-      if (msg && !_.isEmpty(msg.title)) {
-        // Send Push Notification
-        // await general.onesignalAppPush(msg.title, msg.message, requestee, ref, "MDAUTREQ", "ADH", true, false);
-        await osSendPush([requestee], "", "MDAUTREQ", true, caller, ref, "", "ACTION", 'MDAUT', { request_id: ref }, "SYP");
-
-        // await send_push(
-        //   [requestee],
-        //   msg.title,
-        //   msg.msg,
-        //   msg.title,
-        //   false,
-        //   "ADH",
-        //   "MDAUTREQ",
-        //   true,
-        //   caller,
-        //   "ACTION",
-        //   { request_id: ref },
-        //   ref,
-        //   "MDAUT"
-        // );
-        return resolve(true);
-      } else return resolve(false);
+      await osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", ref, "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
+        console.log("Send Push Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
+        return resolve(false);
+      });
+      return resolve(true);
     } catch (err) {
       console.log(
         "Write Request Error (CATCH)",
@@ -2725,8 +2760,8 @@ async function authorizeRequest(request_ref, action, member_id) {
         }
       );
       if (action == "APV")
-        return resolve({ approved: true, id: request.psrqtkey });
-      else return resolve({ approved: false, id: request.psrqtkey });
+        return resolve({ approved: true, id: request.psrqtkey, requestor: request.psrqtmbr });
+      else return resolve({ approved: false, id: request.psrqtkey, requestor: request.psrqtmbr });
     }
   });
 }
@@ -3821,10 +3856,15 @@ async function retrieveTrncde(req, trncde) {
 
 async function shortenURL(url) {
   return new Promise((resolve, reject) => {
-    shortUrl.short(url, (err, new_url) => {
-      if (!err) return resolve(new_url);
-      else return reject(err);
-    });
+    tinyUrl.shorten(url, (result) => {
+      if (result.includes('Error')) return resolve(url);
+      else return resolve(result);
+    })
+
+    // shortUrl.short(url, (err, new_url) => {
+    //   if (!err) return resolve(new_url);
+    //   else return reject(err);
+    // });
   });
 }
 
@@ -4198,6 +4238,22 @@ async function filterByNotificationPermission(toSend, notCat) {
   });
 }
 
+function compareDate(date1, date2, include_time) {
+  return new Promise((resolve, reject) => {
+    let d1 = new Date(date1.getFullYear(), date1.getMonth(), date1.getDate());
+    let d2 = new Date(date2.getFullYear(), date2.getMonth(), date2.getDate());
+
+    if (include_time) {
+      d1 = new Date(date1);
+      d2 = new Date(date2);
+    }
+
+    if (d1.getTime() == d2.getTime()) return resolve(0) // Equal
+    else if (d1.getTime() > d2.getTime()) return resolve(1) // Greater
+    else return resolve(-1) // Lesser
+  })
+}
+
 module.exports = {
   retrieveGenCodes,
   retrieveSpecificGenCodes,
@@ -4266,5 +4322,6 @@ module.exports = {
   csvParse,
   getTemplateInformation,
   filterByNotificationPermission,
-  writeResponseLog
+  writeResponseLog,
+  compareDate
 };

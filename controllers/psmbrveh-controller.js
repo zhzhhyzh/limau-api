@@ -1052,7 +1052,7 @@ exports.findQuotation = async (req, res) => {
 }
 
 exports.update_color = async (req, res) => {
-    if (!req.body.veh_id) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+    if (!req.body.vehicle_id) return returnError(req, 500, "RECORDIDISREQUIRED", res);
     // Validation
     const veh_clr = req.body.veh_clr ? req.body.veh_clr : "";
     if (!veh_clr || _.isEmpty(veh_clr)) return returnError(req, 400, { veh_clr: "FIELDISREQUIRED" }, res);
@@ -1066,7 +1066,7 @@ exports.update_color = async (req, res) => {
             // Find Vehicle
             let vehicle = await psmbrveh.findOne({
                 where: {
-                    psmbrvid: req.body.veh_id,
+                    psmbrvid: req.body.vehicle_id,
                 }, raw: true
             });
             if (vehicle) {
@@ -2976,13 +2976,39 @@ exports.get_pg_url = async (req, res) => {
             console.log("No Record found from i2go");
             return returnError(req, 500, "NORECORDFOUND", res);
         } else {
+            // Check if need to utilize credits
+            let use_credit = false;
+            if (order.attributes && order.attributes.length > 0) {
+                use_credit = await getVehicle_field(order.attributes, "utilize_credit", false);
+                if (!use_credit || _.isEmpty('' + use_credit)) use_credit = false;
+            };
+
+            // Check if Applying any Promo Code
+            let use_promo = await psmbrprc.findOne({
+                where: {
+                    psprcqid: order_id,
+                    psmbruid: member.psmbruid,
+                    psprcrst: "PEN"
+                }, raw: true
+            });
+            let extraData = {
+                checkCredits: use_credit
+            };
+            if (use_promo && use_promo.psprcram && !_.isNaN(parseFloat(use_promo.psprcram)) && parseFloat(use_promo.psprcram) > 0) {
+                extraData.voucher = {
+                    "amount": parseFloat(use_promo.psprcram),
+                    "code": use_promo.psprccde,
+                    "reference": use_promo.psprcref
+                }
+            }
+
             // Generate PG URL
             let pg_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_pg_url.url;
             let body_i2go = {
                 "incompleteOrder": order_id,
-                "successUrl": "https://web-limau.33digitec.xyz/payment/callback?order_id=" + order_id + "&status=success",
-                "failUrl": "https://web-limau.33digitec.xyz/payment/callback?order_id=" + order_id + "&status=failed",
-                "extraData": {}
+                "successUrl": process.env.LIMAU_URL + "/payment/callback?order_id=" + order_id + "&status=success",
+                "failUrl": process.env.LIMAU_URL + "/payment/callback?order_id=" + order_id + "&status=failed",
+                "extraData": extraData
             }
 
             await common.postAPI(pg_url, body_i2go, headers_i2go, req.user.psmbruid, "C").then((resp) => {
@@ -3002,7 +3028,7 @@ exports.complete_payment = async (req, res) => {
     let status = req.query.status ? req.query.status : false;
     let promo_reference = req.query.voucherReference ? req.query.voucherReference : "";
     let credits_reference = req.query.credits_reference ? req.query.credits_reference : "";
-    let bp_id = req.query.bp_id ? req.query.bp_id : "";
+    let bp_id = req.query.bpId ? req.query.bpId : "";
     let policy_number = req.query.policyNumber ? req.query.policyNumber : "";
     let payment_type = req.query.paymentType ? req.query.paymentType : "";
     let payment_amount = req.query.paymentAmount ? req.query.paymentAmount : "";
@@ -3131,7 +3157,7 @@ exports.complete_payment = async (req, res) => {
                             psvehchs: vehicle.psvehchs,
                             psvehcpl: vehicle.psvehcpl
                         }, vehicle.psmdruid);
-                        
+
                         // Create Payment 
                         await psmbrppt.create({
                             psmbruid: bp_id,
@@ -5675,8 +5701,8 @@ exports.gen_quotation = async (req, res) => {
 }
 
 exports.topup = async (req, res) => {
-    let policy_ = req.body.order_id ? req.body.order_id : "";
-    if (!order_id || _.isEmpty(order_id)) return returnError(req, 400, { order_id: "FIELDISREQUIRED" }, res);
+    let version_id = req.query.version_id ? req.query.version_id : "";
+    if (!version_id || _.isEmpty(version_id)) return returnError(req, 400, { version_id: "FIELDISREQUIRED" }, res);
 
     let member = await psmbrprf.findOne({
         where: {
@@ -5690,27 +5716,27 @@ exports.topup = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
-    let vehicle = await psmbrveh.findOne({
-        where: {
-            psmbriid: order_id
-        }, raw: true
-    });
-    if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
-    else {
-        let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
-        topup_url = topup_url.replace("{{incompleteOrderID}}", order_id);
+    // Get Policy Information
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, false, req.user.psmbruid);
+    if (!policy_information || _.isEmpty(policy_information)) return returnError(req, 500, "NORECORDFOUND", res);
 
-        await common.getAPI(topup_url, {}, headers_i2go, req.user.psmbruid, "C", false).then((resp) => {
-            return returnSuccess(200, resp, res);
-        }).catch(err => {
-            console.log("i2go Topup Error", err && err.response ? err.response.data ? err.response.data.message ? err.response.data.message : err.response.data : err.response : err);
-            if (err.response.data.message == "This quotation has already been paid." || err.response.data.message == "This quotation is not eligible for Topup!") {
-                return returnError(req, 500, "INVALIDQUOT", res);
-            } else {
-                return returnError(req, 500, "UNEXPECTEDERROR", res);
-            }
-        })
-    }
+    // Get Pending Quotations
+    // let quotations = await 
+
+    let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
+    topup_url = topup_url.replace("{{incompleteOrderID}}", policy_information.order.self.id);
+
+    await common.getAPI(topup_url, {}, headers_i2go, req.user.psmbruid, "C", false).then((resp) => {
+        console.log(resp);
+        return returnSuccess(200, resp, res);
+    }).catch(err => {
+        console.log("i2go Topup Error", err && err.response ? err.response.data ? err.response.data.message ? err.response.data.message : err.response.data : err.response : err);
+        if (err.response.data.message == "This quotation has already been paid." || err.response.data.message == "This quotation is not eligible for Topup!") {
+            return returnError(req, 500, "INVALIDQUOT", res);
+        } else {
+            return returnError(req, 500, "UNEXPECTEDERROR", res);
+        }
+    })
 }
 
 exports.extension = async (req, res) => {

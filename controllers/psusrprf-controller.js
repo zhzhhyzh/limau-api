@@ -2358,7 +2358,9 @@ exports.verify_registration = async (req, res) => {
                     "dob": "1990-01-01",
                     "phoneNumber": registration.psfmtphn,
                     "userName": userName,
-                    "incrementEmail": false
+                    "incrementEmail": false,
+                    "duplicateCheck": true,
+                    "duplicateCheckFields": ["email_primary"]
                 }
 
                 let headers_i2go = {

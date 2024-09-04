@@ -238,13 +238,13 @@ exports.findOne = async (req, res) => {
 
 exports.detail = async (req, res) => {
   let policy_id = req.query.psrwpoid ? req.query.psrwpoid : "";
-  let type = req.query.type ? req.query.type : "";
+  // let type = req.query.type ? req.query.type : "";
   let year = req.query.year ? req.query.year : new Date().getFullYear();
 
   let policy = await psrwdpol.findOne({
     where: {
       psrwpoid: policy_id
-    }, raw: true
+    }, raw: true, attributes: ['psrwpoid', 'psrwpref']
   });
 
   if (policy) {
@@ -261,18 +261,18 @@ exports.detail = async (req, res) => {
     to_date.setHours(23, 59, 59, 999);
 
     // Get Accounts
-    let account = await psrwdacn.findOne({
-      where: {
-        psrwpoid: policy_id,
-        psrwaprd: type
-      }, raw: true
-    });
-    if (!account) return returnError(req, 500, "NORECORDFOUND", res);
+    // let account = await psrwdacn.findOne({
+    //   where: {
+    //     psrwpoid: policy_id,
+    //     psrwaprd: type
+    //   }, raw: true
+    // });
+    // if (!account) return returnError(req, 500, "NORECORDFOUND", res);
 
     // Get Profiling
     let profiles = await psrwdpfl.findAll({
       where: {
-        psrwaccn: account.psrwaccn,
+        psrwpref: policy.psrwpref,
         pspflpdt: {
           [Op.and]: [
             { [Op.gte]: from_date },
@@ -288,7 +288,7 @@ exports.detail = async (req, res) => {
       let month = await getMonthDescription(obj.pspflpmn)
       obj.pspflpmn = month + " " + String(from_date.getFullYear()).slice(-2);
       obj.pspflpdt = await common.formatDateTime(obj.pspflpdt, "", "DD/MM/YYYY");
-      
+
       obj.pspflldy = await common.format_number(obj.pspflldy, true);
       obj.pspfladp = await common.format_number(obj.pspfladp);
       obj.pspflala = await common.format_number(obj.pspflala);
@@ -302,7 +302,7 @@ exports.detail = async (req, res) => {
       obj.pspflast = await common.format_number(obj.pspflast, true);
       obj.pspflacs = await common.format_number(obj.pspflacs, true);
       obj.pspflste = await common.format_number(obj.pspflste);
-      
+
       newRows.push(obj);
     }
     return returnSuccess(200, { total: newRows.length, data: newRows }, res);

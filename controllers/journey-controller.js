@@ -113,7 +113,8 @@ exports.create_partner = async (req, res) => {
             phoneMobile: member.psmbrphn,
             email: member.psmbreml,
             userName: userName,
-            incrementEmail: true
+            incrementEmail: true,
+            skip_notifications: true
         }
 
         if (!req.body.idNumber || _.isEmpty(req.body.idNumber)) {
@@ -164,7 +165,8 @@ exports.create_partner = async (req, res) => {
             phoneMobile: member.psmbrphn,
             email: member.psmbreml,
             userName: userName,
-            incrementEmail: true
+            incrementEmail: true,
+            skip_notifications: true
         }
 
         if (!req.body.idNumber || _.isEmpty('' + req.body.idNumber)) {
@@ -355,8 +357,9 @@ exports.create_vehicle = async (req, res) => {
     let customer_id = req.body.customer_id ? req.body.customer_id : "";
     let effective_date = req.body.effective_date ? req.body.effective_date : "";
     req.body.ncd_transfer = req.body.ncd_transfer ? "Y" : "N";
+    let veh_description = req.body.veh_description ? req.body.veh_description : "";
 
-    if (type != 'NEW') {
+    if (type != 'NEW' && type != "GAP") {
         let today = new Date();
         today.setHours(0, 0, 0, 0);
         if (!effective_date || _.isEmpty('' + effective_date)) {
@@ -378,8 +381,10 @@ exports.create_vehicle = async (req, res) => {
     }
 
     if (!customer_id || _.isEmpty(customer_id)) {
-        errors.customer_id = "FIELDISREQUIRED";
-        err_ind = true;
+        if (type == 'NEW' || type == 'TRANSFER') {
+            errors.customer_id = "FIELDISREQUIRED";
+            err_ind = true;
+        }
     }
 
     let member = await psmbrprf.findOne({
@@ -572,8 +577,8 @@ exports.create_vehicle = async (req, res) => {
                 {
                     "key": "model_description",
                     "key_display": "Model Description",
-                    "value": req.body.veh_variant,
-                    "value_display": req.body.veh_variant,
+                    "value": veh_description ? veh_description : req.body.veh_variant,
+                    "value_display": veh_description ? veh_description : req.body.veh_variant,
                 },
                 {
                     "key": "body_type",
@@ -649,6 +654,7 @@ exports.create_vehicle = async (req, res) => {
             veh_model = await getVehicle_field(veh_information, "veh_model");
             veh_year = await getVehicle_field(veh_information, "year_of_manufacture");
             veh_chassis = await getVehicle_field(veh_information, "chassis_number");
+            veh_description = await getVehicle_field(veh_information, "model_description");
             windscreen_rec_sum_amount = await getVehicle_field(veh_information, "windscreen_sum_insured");
 
             vehicle_appname = await getVehicle_field(veh_information, "app_vehicle");
@@ -826,8 +832,8 @@ exports.create_vehicle = async (req, res) => {
                     {
                         "key": "model_description",
                         "key_display": "Model Description",
-                        "value": veh_variant,
-                        "value_display": veh_variant,
+                        "value": veh_description ? veh_description : veh_variant,
+                        "value_display": veh_description ? veh_description : veh_variant,
                     },
                     {
                         "key": "body_type",
@@ -1036,8 +1042,8 @@ exports.create_vehicle = async (req, res) => {
                 {
                     "key": "model_description",
                     "key_display": "Model Description",
-                    "value": veh_variant,
-                    "value_display": veh_variant,
+                    "value": veh_description ? veh_description : veh_variant,
+                    "value_display": veh_description ? veh_description : veh_variant,
                 },
                 {
                     "key": "body_type",
@@ -1071,6 +1077,256 @@ exports.create_vehicle = async (req, res) => {
                 },
             ]
         }
+    } else if (type == 'GAP') {
+        if (!req.body.vehicle_id || _.isEmpty(req.body.vehicle_id)) {
+            if (!req.body.veh_no || _.isEmpty(req.body.veh_no)) {
+                err_ind = true;
+                errors.veh_no = "FIELDISREQUIRED";
+            } else {
+                req.body.veh_no = req.body.veh_no.toUpperCase();
+                veh_no = req.body.veh_no;
+            }
+        }
+        // Validate GAP Plan
+        let gap_coverage = req.body.gap_coverage ? req.body.gap_coverage : 0;
+        if (!req.body.gap_coverage || _.isEmpty('' + req.body.gap_coverage)) {
+            err_ind = true;
+            errors.gap_coverage = "INVALIDDATAVALUE";
+        }
+
+        if (err_ind) return returnError(req, 400, errors, res);
+        // Find Exist
+        let option = {
+            psmbruid: req.user.psmbruid,
+            psownuid: customer_id,
+            psvehcpl: req.body.veh_no.toUpperCase()
+        }
+
+        let exists = await psmbrveh.findOne({
+            where: option
+        });
+
+        let create_vehicle = true;
+        if (exists) {
+            // get vehicle from i2go
+            let i2go_vehicle = await vehicle_common.get_vehicle_information(headers_i2go, exists.psmbrvid, req.user.psmbruid);
+            if (i2go_vehicle && !_.isEmpty(i2go_vehicle.attributes)) {
+                create_vehicle = false;
+                veh_chassis = await getVehicle_field(i2go_vehicle.attributes, "chassis_number");
+                veh_engine = await getVehicle_field(i2go_vehicle.attributes, "engine_number");
+                veh_no = await getVehicle_field(i2go_vehicle.attributes, "vehicle_registration_number");
+                veh_nvic = await getVehicle_field(i2go_vehicle.attributes, "ism_nvic");
+                veh_make = await getVehicle_field(i2go_vehicle.attributes, "make");
+                veh_model = await getVehicle_field(i2go_vehicle.attributes, "model");
+                veh_variant = await getVehicle_field(i2go_vehicle.attributes, "variant");
+                veh_year = await getVehicle_field(i2go_vehicle.attributes, "year_of_manufacture");
+                veh_description = await getVehicle_field(i2go_vehicle.attributes, "model_description");
+                vehicle_appname = await getVehicle_field(i2go_vehicle.attributes, "app_vehicle");
+                veh_body_type = await getVehicle_field(i2go_vehicle.attributes, "body_type");
+                veh_built_type = await getVehicle_field(i2go_vehicle.attributes, "local_import_indicator");
+                veh_cc = await getVehicle_field(i2go_vehicle.attributes, "cubic_capacity");
+                seat_capacity = await getVehicle_field(i2go_vehicle.attributes, "seat_capacity");
+            }
+        } else {
+            veh_chassis = req.body.veh_chassis ? req.body.veh_chassis : "";
+            veh_engine = req.body.veh_engine ? req.body.veh_engine : "";
+            veh_no = req.body.veh_no ? req.body.veh_no.toUpperCase() : "";
+            veh_nvic = req.body.veh_nvic ? req.body.veh_nvic : "";
+            veh_make = req.body.veh_make ? req.body.veh_make : "";
+            veh_model = req.body.veh_model ? req.body.veh_model : "";
+            veh_variant = req.body.veh_variant ? req.body.veh_variant : "";
+            veh_year = req.body.veh_year ? req.body.veh_year : "";
+            veh_description = req.body.veh_description ? req.body.veh_description : req.body.veh_variant;
+            vehicle_appname = uuidv4();
+
+            let err_ind = false;
+            let errors = {};
+            if (!veh_chassis || _.isEmpty(veh_chassis)) {
+                err_ind = true;
+                errors.veh_chassis = "FIELDISREQUIRED"
+            }
+            if (!veh_engine || _.isEmpty(veh_engine)) {
+                err_ind = true;
+                errors.veh_engine = "FIELDISREQUIRED"
+            }
+            if (!veh_no || _.isEmpty(veh_no)) {
+                err_ind = true;
+                errors.veh_no = "FIELDISREQUIRED"
+            }
+            if (!veh_nvic || _.isEmpty(veh_nvic)) {
+                err_ind = true;
+                errors.veh_nvic = "FIELDISREQUIRED"
+            }
+            if (!veh_make || _.isEmpty(veh_make)) {
+                err_ind = true;
+                errors.veh_make = "FIELDISREQUIRED"
+            }
+            if (!veh_model || _.isEmpty(veh_model)) {
+                err_ind = true;
+                errors.veh_model = "FIELDISREQUIRED"
+            }
+            if (!veh_variant || _.isEmpty(veh_variant)) {
+                err_ind = true;
+                errors.veh_variant = "FIELDISREQUIRED"
+            }
+            if (!veh_year || _.isEmpty('' + veh_year)) {
+                err_ind = true;
+                errors.veh_year = "FIELDISREQUIRED"
+            }
+
+            if (err_ind) return returnError(req, 400, errors, res);
+
+            // Check ISM for Vehicle Information
+            let ism_info_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_search.url;
+            let ism_info = await common.postAPI(ism_info_url, {
+                veh_reg_no: veh_no
+            }, headers_i2go, req.user.psmbruid, "C").catch(err => {
+                console.log("Get Vehicle Details from ISM Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+                error_msg = err && err.response ? err.response.data ? err.response.data : err.response : err;
+                return "";
+            });
+            if (!ism_info || _.isEmpty(ism_info)) {
+                return returnError(req, 500, "", res, "I2GOERROR", error_msg);
+            } else {
+                veh_body_type = ism_info.data.bodyType;
+                veh_built_type = ism_info.data.builtType;
+                veh_cc = ism_info.data.cubicCapacity;
+                seat_capacity = ism_info.data.seat;
+            }
+
+        }
+
+        // Format Body
+        body = {
+            "name": veh_chassis,
+            "amount": 0,
+            "number": "",
+            "attributes": [
+                {
+                    "key": "reason",
+                    "key_display": "Reason",
+                    "value": create_vehicle ? "new_vehicle" : "renewal",
+                    "value_display": create_vehicle ? "New Vehicle" : "Renewal",
+                },
+                {
+                    "key": "vehicle_registration_number",
+                    "key_display": "Vehicle Registration Number",
+                    "value": req.body.veh_no && !_.isEmpty(req.body.veh_no) ? req.body.veh_no.toUpperCase() : "",
+                    "value_display": req.body.veh_no && !_.isEmpty(req.body.veh_no) ? req.body.veh_no.toUpperCase() : "NA"
+                },
+                {
+                    "key": "type_of_use",
+                    "key_display": "Type of use",
+                    "value": req.body.veh_usage,
+                    "value_display": req.body.veh_usage == "private_individual" ? "Individual" : "Company"
+                },
+                {
+                    "key": "ism_nvic",
+                    "key_display": "ISM NVIC",
+                    "value": veh_nvic,
+                    "value_display": veh_nvic
+                },
+                {
+                    "key": "cubic_capacity",
+                    "key_display": "Unit of Measure (Cubic Capacity)",
+                    "value": veh_cc,
+                    "value_display": veh_cc
+                },
+                {
+                    "key": "engine_number",
+                    "key_display": "Engine Number",
+                    "value": veh_engine,
+                    "value_display": veh_engine
+                },
+                {
+                    "key": "chassis_number",
+                    "key_display": "Chassis Number",
+                    "value": veh_chassis,
+                    "value_display": veh_chassis
+                },
+                {
+                    "key": "make",
+                    "key_display": "Make",
+                    "value": veh_make,
+                    "value_display": veh_make
+                },
+                {
+                    "key": "model",
+                    "key_display": "Model",
+                    "value": veh_model,
+                    "value_display": veh_model
+                },
+                {
+                    "key": "variant",
+                    "key_display": "Variant",
+                    "value": veh_variant || "",
+                    "value_display": veh_variant || ""
+                },
+                {
+                    "key": "year_of_manufacture",
+                    "key_display": "Year of Manufacture",
+                    "value": veh_year,
+                    "value_display": veh_year
+                },
+                {
+                    "key": "model_description",
+                    "key_display": "Model Description",
+                    "value": veh_description ? veh_description : veh_variant,
+                    "value_display": veh_description ? veh_description : veh_variant,
+                },
+                {
+                    "key": "body_type",
+                    "key_display": "Body Type",
+                    "value": veh_body_type,
+                    "value_display": veh_body_type
+                },
+                {
+                    "key": "local_import_indicator",
+                    "key_display": "Local Import Indicator",
+                    "value": veh_built_type,
+                    "value_display": veh_built_type
+                },
+                {
+                    "key": "financed_by",
+                    "key_display": "Financed By",
+                    "value": "CASH",
+                    "value_display": "CASH"
+                },
+                {
+                    "key": "app_vehicle",
+                    "key_display": "Application Vehicle ID",
+                    "value": vehicle_appname,
+                    "value_display": vehicle_appname
+                },
+                {
+                    "key": "seat_capacity",
+                    "key_display": "Seat Capacity",
+                    "value": seat_capacity,
+                    "value_display": seat_capacity
+                },
+                {
+                    "key": "guaranteed_asset_protection",
+                    "key_display": "Guaranteed Asset Protection (GAP)",
+                    "value": true,
+                    "value_display": "Yes"
+                },
+                {
+                    "key": "gap_coverage",
+                    "key_display": "Gap Coverage",
+                    "value": gap_coverage,
+                    "value_display": gap_coverage
+                },
+                {
+                    "key": "original_vehicle_selling_price",
+                    "key_display": "Original Vehicle Selling Price",
+                    "value": vehicle_sum_insured,
+                    "value_display": vehicle_sum_insured
+                },
+
+            ]
+        }
+        vehicle_nickname = req.user.psmbruid + "-" + veh_make + "-" + veh_model + "-" + veh_year;
+        vehicle_name = veh_chassis;
     }
     else return returnError(req, 400, { type: "INVALIDDATAVALUE" }, res);
 
@@ -1295,13 +1551,22 @@ exports.create_vehicle = async (req, res) => {
         policy_startDate = start_dateYYYY + "-" + _.padStart(start_dateMM, 2, '0') + "-" + _.padStart(start_dateDD, 2, '0');
 
         // Create incomplete order
+        let product_id = "";
+        let product_plan_id = "";
+        if (type == 'GAP') {
+            product_id = process.env.I2GO_BASE_URL + "/api/v3/product-service/products/" + i2goConfig.i2go_key.product_id + "/";
+            product_plan_id = process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/";
+        } else {
+            product_id = process.env.I2GO_BASE_URL + "/api/v3/product-service/products/" + i2goConfig.i2go_key.gap_product_id + "/";
+            product_plan_id = process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.gap_product_plan_id + "/";
+        }
         const body_incomplete = {
             "product": process.env.I2GO_BASE_URL + "/api/v3/product-service/products/" + i2goConfig.i2go_key.product_id + "/",
             "productPlan": process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/",
             "holder": process.env.I2GO_BASE_URL + "/api/v3/business-partner-service/business-partners/" + req.body.customer_id + "/",
             "policyTerm": "Yearly",
-            "paymentScheme": "Yearly",
-            "recurrenceScheme": "Yearly",
+            "paymentScheme": "Monthly",
+            "recurrenceScheme": "Monthly",
             "progress": 20,
             "startDate": policy_startDate, //type == 'NEW' ? new Date() : new Date(effective_date),
             "headers": [
@@ -1427,6 +1692,10 @@ exports.add_gap = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
 
+    // Find Quotation
+    let order = await get_quoted_amount(order_id, headers_i2go, req.user.psmbruid);
+    if (!order || _.isEmpty(order)) return returnError(req, 500, "NORECORDFOUND", res);
+
     // Find Vehicle
     let vehicle = await psmbrveh.findOne({
         where: {
@@ -1477,6 +1746,42 @@ exports.add_gap = async (req, res) => {
         return returnError(req, 500, "", res, "I2GOERROR", error_msg);
         // return returnError(req, 500, "UNEXPECTEDERROR", res);
     });
+
+    if (order.status == 'Incomplete') {
+        // Trigger Patch Rate API
+        let rate_path =
+            process.env.I2GO_BASE_URL + i2goConfig.i2go_incomplete_rate.url;
+        rate_path = rate_path.replace("{{incompleteOrderID}}", order_id);
+        await common
+            .postAPI(
+                rate_path,
+                {
+                    checkBusinessRules: true,
+                    createNewVersion: false,
+                    endorsementNote: false,
+                    isMta: false,
+                    saveToDb: true,
+                    step: 0,
+                },
+                headers_i2go,
+                "C",
+                req.user.psmbruid,
+                "U"
+            )
+            .catch((err) => {
+                // console.log("Rate incomplete order error", err);
+                console.log(
+                    "Rate incomplete order error",
+                    err && err.response
+                        ? err.response.data
+                            ? err.response.data
+                            : err.response
+                        : err
+                );
+                return returnError(req, 500, "UNEXPECTEDERROR", res);
+            });
+    }
+
     return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
 }
 
@@ -2212,6 +2517,7 @@ async function retrieve_vehicle_info(nvic, headers_i2go, member_id) {
             newVehicle.veh_style = veh_data[0].extraData.style;
             newVehicle.veh_style = await body_mapping(newVehicle.veh_style);
             newVehicle.seat_capacity = veh_data[0].extraData.seat;
+            newVehicle.veh_built_type = veh_data[0].extraData.seat;
         }
 
         return resolve(newVehicle)

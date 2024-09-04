@@ -125,8 +125,8 @@ exports.findOne = async (req, res) => {
             obj.psbdyclrdsc = gentype.prgedesc ? gentype.prgedesc : "";
           }
 
-          obj.document_url = await file_common.generateS3URL(obj.psdocfnm, false);
-          obj.download_url = await file_common.generateS3URL(obj.psdocfnm, true);
+          obj.document_url = await file_common.generateS3URL(obj.psdocfnm, false).catch(err => { return "" });
+          obj.download_url = await file_common.generateS3URL(obj.psdocfnm, true).catch(err => { return "" });
           return returnSuccess(200, obj, res);
         } else return returnError(req, 500, "NORECORDFOUND", res);
       })
@@ -363,9 +363,12 @@ exports.delete = (req, res) => {
           .destroy({
             where: { id: obj.id },
           })
-          .then(() => {
-            if (fs.existsSync(generalConfig.vehicleImagePath + obj.psdocfnm))
-              fs.unlinkSync(generalConfig.vehicleImagePath + obj.psdocfnm);
+          .then(async () => {
+            // if (fs.existsSync(generalConfig.vehicleImagePath + obj.psdocfnm))
+            //   fs.unlinkSync(generalConfig.vehicleImagePath + obj.psdocfnm);
+            await file_common.deleteS3Object(obj.psdocfnm).catch((err)=> {
+              console.log("Remove Attachemnt Error: ", err);
+            });
             common.writeMntLog(
               "psvehpar",
               null,

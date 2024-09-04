@@ -26,4 +26,9 @@ router.post("/cancel", authenticateRoute, rsa.cancel);
 // @access  Private
 router.get("/rsa_type", authenticateRoute, rsa.rsa_type);
 
+// @route   POST api/rsa/trigger_sos
+// @desc    Trigger RSA
+// @access  Private
+router.post("/trigger_sos", authenticateRoute, rsa.trigger_sos);
+
 module.exports = router;

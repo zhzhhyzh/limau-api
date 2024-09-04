@@ -8,8 +8,11 @@ const psrwdpol = db.psrwdpol;
 const psrwdmbr = db.psrwdmbr;
 const psmbrstp = db.psmbrstp;
 const pssysjob = db.pssysjob;
+const psmbrppt = db.psmbrppt;
 
 const common = require('../common/common');
+const vehicle_common = require('../common/vehicle-common');
+
 const general = require("../common/general");
 const rewards_common = require('../common/rewards-common');
 const i2goConfig = require("../constant/i2goConfig");
@@ -23,14 +26,15 @@ async function calculateRewardsProfiling() {
             let start = new Date();
             let today_start = new Date(start);
             today_start.setHours(0, 0, 0, 0);
-            let today_end = new Date(start);
+
+            let today_end = new Date(today_start);
             today_end.setHours(23, 59, 59, 999);
 
             // Find Profiling that statement Ends Today
             let profilings = await psrwdpfl.findAll({
                 where: {
                     pspflstd: {
-                        [Op.or]: [
+                        [Op.and]: [
                             { [Op.gte]: today_start },
                             { [Op.lte]: today_end },
                         ]
@@ -60,7 +64,7 @@ async function calculateRewardsProfiling() {
                     await rewards_common.calculateAveragePayment(member.psrwluid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
                         console.log("Process Average Payment Error", err);
                     });
-                    await rewards_common.calculateAverageUsage(member.psrwluid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
+                    await rewards_common.calculateAverageUsage(member.psrwpuid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
                         console.log("Process Average Usage Error", err);
                     });
                     await rewards_common.calculateAverageSteps(member.psrwluid, policy.psrwpnum, profiling.pspflpmn).catch(err => {
@@ -104,7 +108,7 @@ async function patch_policy_information() {
 
             const headers_i2go = {
                 "Content-Type": 'application/json',
-                "Authorization": 'i2go-id 3ff342bba9c3320b24221b1032f78cbb518b6abd'
+                "Authorization": 'i2go 3ff342bba9c3320b24221b1032f78cbb518b6abd'
             }
 
             console.log("Records > " + policy.length);
@@ -143,6 +147,83 @@ async function patch_policy_information() {
     });
 }
 
+async function create_policy_profiling() {
+    cron.schedule('0 */12 * * *', async function () {
+        try {
+            console.log("Policy Profiling Update/Create -- Start");
+
+            let start = new Date();
+            let today_start = new Date(start);
+            today_start.setHours(0, 0, 0, 0);
+            let today_end = new Date(start);
+            today_end.setHours(23, 59, 59, 999);
+
+            // Check Payment
+            let payments = await psmbrppt.findAll({
+                where: {
+                    pspptpss: "N"
+                }, raw: true
+            });
+
+            console.log("Records > " + payments.length);
+            for (var i = 0; i < payments.length; i++) {
+                let payment = payments[i];
+                let policy = await psrwdpol.findOne({
+                    where: {
+                        psrwpoid: payment.pspptpol
+                    }, raw: true
+                });
+                if (!policy) continue;
+
+                // Find Profiling Based on Policy Start Date
+                let policy_start_date = new Date(policy.psrwpstd);
+                policy_start_date.setHours(0, 0, 0, 0);
+                let profiling = await psrwdpfl.findAll({
+                    where: {
+                        psrwpref: policy.psrwpref,
+                        pspflstd: {
+                            [Op.lt]: policy_start_date
+                        },
+                    }, raw: true
+                });
+
+                // Get Pricing
+                const headers_i2go = {
+                    "Content-Type": 'application/json',
+                    "Authorization": 'i2go-id ' + process.env.I2GO_SYSTEM_TOKEN
+                }
+
+                let pricing = await vehicle_common.get_quotation_pricing(headers_i2go, payment.pspptodr, "SYS").catch(err => {
+                    return ""
+                })
+
+                if (profiling.length < 1 && pricing) {
+                    // Create Profiling
+                    if (payment.psppttyp == 'F') {
+                        // Create Full Year
+                        await rewards_common.generate_profiling(payment.psmbruid, policy, "Yearly", payment.pspptodr, pricing.yearly.basicOd, pricing.yearly.basicOd);
+                    } else if (payment.psppttyp == 'R') {
+                        // Create Full Year but Payment is Monthly
+                        await rewards_common.generate_profiling(payment.psmbruid, policy, "Monthly", payment.pspptodr, pricing.yearly.basicOd, pricing.monthly.basicOd);
+                    }
+
+                    await psmbrppt.update({
+                        pspptpss: "Y"
+                    }, {
+                        where: {
+                            id: payment.id
+                        }
+                    })
+                }
+            }
+
+            console.log("Policy Profiling Update/Create -- Completed");
+        } catch (err) {
+            console.log("Policy Profiling Update/Create -- Error", err);
+        }
+    });
+}
+
 async function housekeep_member_step() {
     cron.schedule('0 1 * * *', async function () {
         try {
@@ -168,7 +249,7 @@ async function housekeep_member_step() {
 
                 if (invalidRecords.length > 0) {
                     let invalidRecordID = [];
-                    for(var z = 0; z < invalidRecords.length; z++){
+                    for (var z = 0; z < invalidRecords.length; z++) {
                         invalidRecordID.push(invalidRecords[z].id);
                     }
                     await psmbrstp.destroy({
@@ -226,4 +307,5 @@ module.exports = {
     calculateRewardsProfiling: calculateRewardsProfiling,
     patch_policy_information: patch_policy_information,
     housekeep_member_step: housekeep_member_step,
+    create_policy_profiling: create_policy_profiling
 }

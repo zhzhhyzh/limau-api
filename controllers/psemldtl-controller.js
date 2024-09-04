@@ -8,6 +8,7 @@ const _ = require("lodash");
 const psemldtl = db.psemldtl;
 const prrpthis = db.prrpthis;
 const psmbrprf = db.psmbrprf;
+const psdocmas = db.psdocmas;
 
 // Common Function
 const Op = db.Sequelize.Op;
@@ -572,7 +573,7 @@ exports.generateReport = async (req, res) => {
   // console.log("date>>>>", date)
   // console.log("format>>>>", format)
 
-  common
+  await common
     .writeReport(
       req,
       header,

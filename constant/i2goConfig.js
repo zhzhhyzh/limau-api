@@ -1,7 +1,9 @@
 // Key
 const i2go_key = {
-    product_id: "4833ab1c-1528-4d19-bb12-ffd532f5c358",//"22fcc261-457f-4349-9319-7c9aeb186963",
-    product_plan_id: "bc9586a4-51df-4991-8984-3c9b08edafe7",//"f2292958-45d6-4c6d-ab05-5d715ad40335",
+    product_id: "22fcc261-457f-4349-9319-7c9aeb186963", //"4833ab1c-1528-4d19-bb12-ffd532f5c358",
+    product_plan_id: "f2292958-45d6-4c6d-ab05-5d715ad40335", //"bc9586a4-51df-4991-8984-3c9b08edafe7",
+    gap_product_id: "309706c6-f9a3-4a06-b9ed-29e24ac723a8",
+    gap_product_plan_id: "14f4a34d-9186-4be5-9e40-24a6eba21a68",
     main_driver_code_id: "e3f43afd-9352-441f-87e3-4beae73dfedd"
 }
 
@@ -41,9 +43,19 @@ const i2go_createUser = {
     url: "/api/v3/business-partner-service/business-partners/"
 }
 
+const i2go_listAddress = {
+    type: "GET",
+    url: "/api/v3/business-partner-service/addresses?businessPartnerId={{user}}}"
+}
+
 const i2go_addAddress = {
     type: "POST",
     url: "/api/v3/business-partner-service/addresses/"
+}
+
+const i2go_updAddress = {
+    type: "PATCH",
+    url: "/api/v3/business-partner-service/addresses/{{addressID}}"
 }
 
 const i2go_login = {
@@ -303,14 +315,18 @@ const i2go_attachment_add = {
 
 const i2go_payment_history = {
     type: "GET",
-    url: "/api/v1/billing-service/app/payments?user={{user}}"
+    url: "/api/v1/billing-service/app/payments?user={{user}}&policies={{policy_number}}"
 }
 
 const i2go_upcoming_payment = {
     type: "GET",
-    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}"
+    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}&policies={{policy_number}}"
 }
 
+const i2go_policy_cancellation = {
+    type: "DELETE",
+    url: "/api/v3/policy-service/policies/{{policyID}}/"
+}
 
 // Choices
 const i2go_choice_postCode = {
@@ -388,6 +404,11 @@ const i2go_bank_name = {
     url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=bank-code"
 }
 
+const i2go_claim_type = {
+    type: "GET",
+    url: "/api/v3/i2go-choice-service/choices?fields=key,value&choice_type_slug=claim-type&key={{key}}"
+}
+
 module.exports = {
     i2go_key,
     i2go_base,
@@ -397,7 +418,9 @@ module.exports = {
     i2go_getUserByEmail,
     i2go_patchUser,
     i2go_createUser,
+    i2go_listAddress,
     i2go_addAddress,
+    i2go_updAddress,
     i2go_login,
     i2go_vehicle_list,
     i2go_vehicle_detail,
@@ -465,5 +488,7 @@ module.exports = {
     i2go_attachment_add,
     i2go_payment_history,
     i2go_upcoming_payment,
-    i2go_bank_name
+    i2go_bank_name,
+    i2go_policy_cancellation,
+    i2go_claim_type
 }
