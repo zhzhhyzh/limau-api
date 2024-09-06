@@ -60,8 +60,8 @@ module.exports = (sequelize, Sequelize) => {
                 {
                     unique: true,
                     fields: [
-                        'pstrnscd',
-                        'psprdcde'
+                        'pscshref',
+                        'psrwmuid'
                     ]
                 }
             ]
