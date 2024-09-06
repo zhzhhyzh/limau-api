@@ -23,9 +23,19 @@ router.post("/request_cashout", authenticateRoute, cashout.request_cashout);
 // @access  Private
 router.post("/update_request", authenticateOptional, cashout.update_request);
 
+// @route   POST api/cashout/cashout_report
+// @desc    Update Cashout Request
+// @access  Private
+router.post("/cashout_report", authenticateOptional, cashout.cashout_report);
+
 // @route   GET api/cashout/list_request
 // @desc    List Cashout Requests
 // @access  Private
 router.get("/list_request", authenticateOptional, cashout.list_request);
+
+// @route   GET api/cashout/list_report
+// @desc    List Generated Cashout Reports
+// @access  Private
+router.get("/list_report", authenticateOptional, cashout.list_report);
 
 module.exports = router;
