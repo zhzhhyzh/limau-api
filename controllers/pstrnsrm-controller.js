@@ -60,6 +60,7 @@ exports.list = async (req, res) => {
   }
 
   if(req.query.pstrnscd)option.pstrnscd = req.query.pstrnscd
+  if(req.query.pssrmnot)option.pssrmnot = req.query.pssrmnot
  
  
   const { count, rows } = await pstrnsrm.findAndCountAll({
@@ -109,18 +110,7 @@ exports.list = async (req, res) => {
           ? description.psprddsc
           : "";
     }
-    if (!_.isEmpty(obj.psprdcde)) {
-      let description = await psrwprdp.findOne({
-        where: { psprdcde: obj.psprdcde },
-        raw: true,
-        attributes: ["psprddsc"],
-      });
-      obj.psprddsc =
-        description.psprddsc && !_.isEmpty(description.psprddsc)
-          ? description.psprddsc
-          : "";
-    }
-
+   
     newRows.push(obj);
   }
 
