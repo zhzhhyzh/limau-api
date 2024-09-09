@@ -43,4 +43,9 @@ router.get("/list_request", authenticateOptional, cashout.list_request);
 // @access  Private
 router.get("/list_report", authenticateRoute, cashout.list_report);
 
+// @route   GET api/cashout/list_cashout_request
+// @desc    List Cashout Requests
+// @access  Private
+router.get("/list_cashout_request", authenticateRoute, cashout.list_cashout_request);
+
 module.exports = router;
