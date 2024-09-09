@@ -420,7 +420,6 @@ exports.list_cashout_request = async (req, res) => {
         // Get Member Info
         let member = await get_policy_holder(obj.psrwmuid);
         if (member) {
-            console.log(member);
             obj.member_name = member.psrwmbnm;
             obj.member_email = member.psrwmphn;
             obj.member_phone = member.psrwmeml;
@@ -435,8 +434,8 @@ exports.list_cashout_request = async (req, res) => {
             obj.policy_number = policy.policy_number;
             obj.car_plate = policy.vehicle_number;
             obj.bank_account = policy.bank_account ? policy.bank_account : "";
-            obj.bank_name = policy.bank_name;
-            obj.account_holder = policy.account_holder;
+            obj.bank_name = policy.bank_name ? policy.bank_name : "";
+            obj.account_holder = policy.account_holder ? policy.account_holder : "";
 
             if (policy.policy_holder && !_.isEmpty(policy.policy_holder)) obj.customer_name = policy.policy_holder;
         } else {
@@ -448,6 +447,10 @@ exports.list_cashout_request = async (req, res) => {
         }
 
         obj.pscshrqd = await common.formatDateTime(obj.pscshrqd, "12");
+
+        let description = await common.retrieveSpecificGenCodes(req, "APRV", obj.pscshrqs);
+        if (description && !_.isEmpty(description.prgedesc)) obj.pscshrqsdsc = description.prgedesc;
+        else obj.pscshrqsdsc = obj.pscshrqs;
 
         newRows.push(obj);
     }
@@ -746,7 +749,7 @@ function get_policy_holder(member_id) {
         let member = await psrwdmbr.findOne({
             where: {
                 psrwmuid: member_id
-            }, raw: true, attributes: ['psrwmbnm','psrwmphn','psrwmeml']
+            }, raw: true, attributes: ['psrwmbnm', 'psrwmphn', 'psrwmeml']
         });
 
         return resolve(member ? member : "")
