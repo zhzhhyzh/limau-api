@@ -227,7 +227,6 @@ function checkFileExistence(filename) {
   })
 }
 
-
 function write_to_csv_standard(header, body, path, filename, type, reference) {
   return new Promise(async (resolve, reject) => {
     const csvWriter = createCsvWriter({
@@ -364,5 +363,6 @@ module.exports = {
   getFileObject,
   deleteS3Object,
   checkFileExistence,
-  write_to_csv_standard
+  write_to_csv_standard,
+  path_mapping
 };

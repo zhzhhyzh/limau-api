@@ -2,6 +2,8 @@
 const db = require("../models");
 const _ = require("lodash");
 const { v4: uuidv4 } = require('uuid');
+const fs = require("fs");
+const path = require("path");
 
 // Table File
 const psmbrprf = db.psmbrprf;
@@ -377,7 +379,7 @@ exports.cashout_report = async (req, res) => {
         where: option,
         raw: true,
         order: [['pscshrqd', 'DESC']],
-        attributes: ['psrwmuid', 'psrwpoid', 'pscshrqd', 'pscshrqs', 'pscshamt']
+        attributes: ['pscshref', 'psrwmuid', 'psrwpoid', 'pscshrqd', 'pscshrqs', 'pscshamt']
     });
 
     // Prepare Write CSV
@@ -431,6 +433,7 @@ exports.cashout_report = async (req, res) => {
     // Format Header
     const header = [
         { id: 'id', title: 'No.' },
+        { id: 'pscshref', title: 'Cashout Reference Number' },
         { id: 'psrwmuid', title: 'Rewards Member ID' },
         { id: 'customer_name', title: 'Member Name' },
         { id: 'policy_number', title: 'Policy Number' },
@@ -548,6 +551,75 @@ exports.list_report = async (req, res) => {
 
     if (count > 0) return returnSuccess(200, { total: count, data: newRows, extra: { file: '', key: [''] } }, res);
     else return returnSuccess(200, { total: 0, data: [], extra: { file: '', key: [''] } }, res);
+}
+
+exports.process_report = async (req, res) => {
+    let document_name = req.body.document_name ? req.body.document_name : "";
+    if (!document_name || _.isEmpty('' + document_name)) return returnError(req, 500, "DOCUMENTISREQUIRED", res);
+
+    let document_obj = await psdocmas.findOne({
+        where: {
+            psdocfnm: document_name
+        }, raw: true
+    });
+    if (!document_obj) return returnError(req, 500, "DOCUMENTNOTFOUND", res);
+
+    // Locate the Object
+    const basePath = await file_common.path_mapping(document_obj.psdoctyp);
+    const filePath = path.join(basePath, document_obj.psdocfnm);
+
+    let report_data = await common.csvParse(filePath).catch(err => {
+        console.log("Parse CSV Error", err);
+        return "";
+    });
+
+    if (!report_data) {
+        console.log("Local Object not found");
+        return returnError(req, 500, "DOCUMENTNOTFOUND", res);
+    } else if (report_data == "" || _.isEmpty('' + report_data)) {
+        return returnError(req, 500, "INVALIDATTACHMENT", res);
+    } else {
+        returnSuccessMessage(req, 200, "REQUESTSUBMITTED", res);
+
+        for (var i = 0; i < report_data.length; i++) {
+            let data = report_data[i];
+
+            if (!data['Cashout Reference Number']) continue;
+            else {
+                data.reference = data['Cashout Reference Number'];
+                data.status = data['Request Status']
+
+                if (data.status == 'Completed') data.status = "APV"
+                else if (data.status == 'Failed') data.status = "REJ"
+                else data.status = 'PEN'
+            }
+
+            let cashout_request = await psrwdcsh.findOne({
+                where: {
+                    pscshref: data.reference
+                }, raw: true
+            });
+
+            if (cashout_request) await psrwdcsh.update({
+                pscshrqs: data.status,
+                pscshrsd: new Date()
+            }, {
+                where: {
+                    id: cashout_request.id
+                }
+            })
+        }
+
+        // Delete the report
+        fs.unlinkSync(filePath);
+        await psdocmas.destroy({
+            where: {
+                id: document_obj.id
+            }
+        })
+        return;
+    }
+
 }
 
 function get_policy_holder(member_id) {
