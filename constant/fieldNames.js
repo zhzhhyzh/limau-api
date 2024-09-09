@@ -285,7 +285,6 @@ const psentpgm = "Entitlement Program Code";
 const pstrnscd = "Transaction Code";
 const pstrndsc = "Description";
 const pstrnlds = "Local Description";
-const pstrnaft = "Affect Code";
 const pstrnaf1 = "Transaction Affect Code";
 const pstrnaf2 = "Transaction Affect Code 2";
 const pstrnaf3 = "Transaction Affect Code 3";
@@ -856,7 +855,6 @@ module.exports = {
  pstrnscd,
  pstrndsc,
  pstrnlds,
- pstrnaft,
  pstrnaf2,
  pstrnaf3,
  pstrndrc,
