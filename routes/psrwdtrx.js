@@ -22,5 +22,9 @@ router.post("/raise", authenticateRoute, psrwdtrx.raise);
 // @desc    Create Reward Transaction
 // @access  Private
 router.post("/create", authenticateRoute, psrwdtrx.create);
+// @route   POST api/psrwdtrx/reject
+// @desc    Create Reward Transaction
+// @access  Private
+router.post("/reject", authenticateRoute, psrwdtrx.reject);
 
 module.exports = router;
