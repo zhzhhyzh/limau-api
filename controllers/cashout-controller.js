@@ -13,6 +13,7 @@ const psrwdpol = db.psrwdpol;
 const psrwdtrx = db.psrwdtrx;
 const psrwdcsr = db.psrwdcsr;
 const psdocmas = db.psdocmas;
+const Op = db.Sequelize.Op;
 
 // Common Function
 const returnError = require('../common/error');
@@ -337,6 +338,124 @@ exports.update_request = async (req, res) => {
     return returnSuccess(200, "RECORDUPDATED", res);
 }
 
+exports.list_cashout_request = async (req, res) => {
+    let limit = 10;
+    if (req.query.limit) limit = req.query.limit;
+
+    let from = 0;
+    if (!req.query.page) from = 0;
+    else from = parseInt(req.query.page) * parseInt(limit);
+
+    let option = {};
+
+    let status = req.query.status ? req.query.status : "";
+    if (status && !_.isEmpty(status)) option.pscsrsts = status;
+
+    let from_date = req.query.from_date ? req.query.from_date : "";
+    let to_date = req.query.to_date ? req.query.to_date : "";
+
+    if (from_date && !_.isEmpty('' + from_date)) {
+        let from = new Date(from_date);
+        from.setHours(0, 0, 0, 0);
+
+        if (to_date && !_.isEmpty(to_date)) {
+            let to = new Date(to_date);
+            to.setHours(23, 59, 59, 999);
+
+            option.createdAt = {
+                [Op.and]: [
+                    { [Op.gte]: from },
+                    { [Op.lte]: to },
+                ]
+            }
+        } else {
+            option.createdAt = { [Op.gte]: from }
+        }
+    } else if (to_date && !_.isEmpty('' + to_date)) {
+        let to = new Date(to_date);
+        to.setHours(23, 59, 59, 999);
+
+        option.createdAt = { [Op.lte]: to }
+    }
+
+    let search = req.query.search ? req.query.search : ""
+    if (search) {
+        let members = await psrwdmbr.findAll({
+            where: {
+                [Op.or]: [
+                    { psrwmuid: { [Op.like]: '%' + search + '%' } },
+                    { psrwmuid: { [Op.eq]: search } },
+                    { psrwmbnm: { [Op.like]: '%' + search + '%' } },
+                    { psrwmbnm: { [Op.eq]: search } },
+                    { psrwmphn: { [Op.like]: '%' + search + '%' } },
+                    { psrwmphn: { [Op.eq]: search } },
+                    { psrwmeml: { [Op.like]: '%' + search + '%' } },
+                    { psrwmeml: { [Op.eq]: search } },
+                    { psrwluid: { [Op.like]: '%' + search + '%' } },
+                    { psrwluid: { [Op.eq]: search } }
+                ]
+            }, raw: true, attributes: ['psrwmuid']
+        })
+
+        let member_ids = [];
+        for (var i = 0; i < members.length; i++) {
+            member_ids.push(members[i].psrwmuid)
+        }
+
+        if (member_ids.length > 0) option.psrwmuid = member_ids
+    }
+
+    const { count, rows } = await psrwdcsh.findAndCountAll({
+        where: option,
+        raw: true,
+        limit: parseInt(limit),
+        offset: from,
+        order: [["createdAt", "desc"]], attributes: ['pscshref', 'psrwmuid', 'psrwpoid', 'pscshrqd', 'pscshrqs', 'pscshamt']
+    });
+
+    let newRows = [];
+    for (var i = 0; i < rows.length; i++) {
+        let obj = rows[i];
+
+        // Get Member Info
+        let member = await get_policy_holder(obj.psrwmuid);
+        if (member) {
+            console.log(member);
+            obj.member_name = member.psrwmbnm;
+            obj.member_email = member.psrwmphn;
+            obj.member_phone = member.psrwmeml;
+        } else {
+            obj.member_name = "";
+            obj.member_email = "";
+            obj.member_phone = "";
+        }
+
+        let policy = await get_policy_information(obj.psrwpoid);
+        if (policy) {
+            obj.policy_number = policy.policy_number;
+            obj.car_plate = policy.vehicle_number;
+            obj.bank_account = policy.bank_account ? policy.bank_account : "";
+            obj.bank_name = policy.bank_name;
+            obj.account_holder = policy.account_holder;
+
+            if (policy.policy_holder && !_.isEmpty(policy.policy_holder)) obj.customer_name = policy.policy_holder;
+        } else {
+            obj.policy_number = "";
+            obj.car_plate = "";
+            obj.bank_account = "";
+            obj.bank_name = "";
+            obj.account_holder = "";
+        }
+
+        obj.pscshrqd = await common.formatDateTime(obj.pscshrqd, "12");
+
+        newRows.push(obj);
+    }
+
+    if (count > 0) return returnSuccess(200, { total: count, data: newRows, extra: {} }, res);
+    else return returnSuccess(200, { total: 0, data: [], extra: {} }, res);
+}
+
 exports.cashout_report = async (req, res) => {
     let from_date = req.body.from_date ? req.body.from_date : "";
     let to_date = req.body.to_date ? req.body.to_date : "";
@@ -487,11 +606,11 @@ exports.list_report = async (req, res) => {
 
     let option = {};
 
-    let status = req.body.status ? req.body.status : "";
+    let status = req.query.status ? req.query.status : "";
     if (status && !_.isEmpty(status)) option.pscsrsts = status;
 
-    let from_date = req.body.from_date ? req.body.from_date : "";
-    let to_date = req.body.to_date ? req.body.to_date : "";
+    let from_date = req.query.from_date ? req.query.from_date : "";
+    let to_date = req.query.to_date ? req.query.to_date : "";
 
     if (from_date && !_.isEmpty('' + from_date)) {
         let from = new Date(from_date);
@@ -627,8 +746,9 @@ function get_policy_holder(member_id) {
         let member = await psrwdmbr.findOne({
             where: {
                 psrwmuid: member_id
-            }, raw: true, attributes: ['psrwmbnm']
+            }, raw: true, attributes: ['psrwmbnm','psrwmphn','psrwmeml']
         });
+
         return resolve(member ? member : "")
     })
 }
