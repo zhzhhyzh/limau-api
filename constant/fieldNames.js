@@ -286,12 +286,14 @@ const pstrnscd = "Transaction Code";
 const pstrndsc = "Description";
 const pstrnlds = "Local Description";
 const pstrnaft = "Affect Code";
+const pstrnaf1 = "Transaction Affect Code";
 const pstrnaf2 = "Transaction Affect Code 2";
 const pstrnaf3 = "Transaction Affect Code 3";
 const pstrndrc = "Debit / Credit";
 const pstrnrec = "Transaction Related Code";
 const pstrnarb = "Excluded From Statement";
 const pstrnect = "Error Correction TC";
+const pstrntyp = "Transaction Type";
 //psvchpar
 // const psvchcde = "Voucher Code"
 const psvchdsc = "Voucher Description";
@@ -850,6 +852,7 @@ module.exports = {
   psentrs5,
   psentpgm,
   //pstrnscd
+  pstrnaf1,
  pstrnscd,
  pstrndsc,
  pstrnlds,
@@ -860,6 +863,7 @@ module.exports = {
  pstrnrec,
  pstrnarb,
  pstrnect,
+ pstrntyp,
   //psvchpar
   // psvchcde,
   psvchdsc,
