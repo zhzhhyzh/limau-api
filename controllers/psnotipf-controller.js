@@ -984,12 +984,12 @@ exports.send = async (req, res) => {
                     });
                 }
 
-                // if (strangers.length > 0) {
-                //     let toSend = await common.formatEmailRecvContent(strangers, template, req.body.metadata);
-                //     await common.bulkSendEmail(toSend, "ADH", "SYS", channel.pschncde, template.psnotcde, "", req.body.channel, template.psnotcat).catch(err => {
-                //         console.log("Send Email Error: ", err);
-                //     });
-                // }
+                if (strangers.length > 0) {
+                    let toSend = await common.formatEmailRecvContent(strangers, template, req.body.metadata);
+                    await common.bulkSendEmail(toSend, "ADH", "SYS", channel.pschncde, template.psnotcde, "", req.body.channel, template.psnotcat).catch(err => {
+                        console.log("Send Email Error: ", err);
+                    });
+                }
                 return returnSuccessMessage(req, 200, "EMAILSENT", res);
             } else if (req.body.channel == 'PSH') {
                 if (members.length < 1) return returnSuccessMessage(req, 200, "NOTIFICATIONSENT", res);

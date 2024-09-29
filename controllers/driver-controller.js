@@ -752,7 +752,7 @@ exports.change_main_driver = async (req, res) => {
           let strangers = receivers.not_found;
           let members_with_lang = receivers.members_lang;
           let toSend = await common.formatPushRecvContent(members_with_lang, template);
-          await common.osSendPush(toSend, strangers, template.psnotcat, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
+          await common.osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
             console.log("Send Push Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
           });
         }
