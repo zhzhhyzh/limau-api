@@ -666,6 +666,8 @@ exports.list_report = async (req, res) => {
         if (status_description && !_.isEmpty('' + status_description.prgedesc)) obj.pscsrstsdsc = status_description.prgedesc;
         else obj.pscsrstsdsc = obj.pscsrsts;
 
+
+        obj.createdAt = await common.formatDateTime(obj.createdAt, "12");
         obj.pscsrstd = await common.formatDateTime(obj.pscsrstd, "12");
 
         newRows.push(obj);
