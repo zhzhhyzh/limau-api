@@ -557,8 +557,8 @@ const psactape = "Push Notification(Action) Active Period End";
 const psatyaps = "Push Notification(Activity) Active Period Start";
 const psatyape = "Push Notification(Activity) Active Period End";
 //pstrnsrm
-const pssrmdsc = "Statement Remarks Description";
-const pssrmlds = "Statement Remarks Local Description";
+const pssrmdsc = "Description";
+const pssrmlds = "Local Description";
 const pssrmnot = "Notification Template Code";
 
 module.exports = {
