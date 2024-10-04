@@ -2134,7 +2134,7 @@ async function update_balance(
               .osSendPush(
                 toSend,
                 strangers,
-                template.psnotcat,
+                template.psnotcde,
                 template.psmsptyp == "ACTION" ? true : false,
                 "SYS",
                 "",
