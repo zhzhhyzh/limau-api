@@ -8,7 +8,7 @@ module.exports = function validateApproveInput(data, type) {
   if (Validator.isEmpty(data.psrqtsts)) {
     errors.psrqtsts = "FIELDISREQUIRED";
   } else {
-    if (data.psrqtsts != "APV" || data.psrqtsts != "REJ") errors.psrqtsts = 'INVALIDDATAVALUE';
+    if (data.psrqtsts != "APV" && data.psrqtsts != "REJ") errors.psrqtsts = 'FIELDISREQUIRED';
     if (data.psrqtsts.length > 10) errors.psrqtsts = 'INVALIDVALUELENGTH&10';
   }
 
