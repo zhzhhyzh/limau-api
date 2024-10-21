@@ -285,7 +285,7 @@ async function issue_earned_fc(member_id, policy_number) {
       // Get Transaction Code
       let earning_tc = await pstrnscd.findOne({
         where: {
-          pstrnscd: reversal_tc.pstrnrev,
+          pstrnscd: reversal_tc.pstrnrec,
         },
         raw: true,
       });
@@ -2009,6 +2009,7 @@ async function balance_inquiry_by_acc(member_id) {
           unearned: acc.psrwaubl,
           account_type: acc.psrwaprd,
           description: product ? product.psprddsc : acc.psrwaprd,
+          cashable: product && product.psprdcid == 'Y' ? "Y" : "N"
         });
       }
     }
@@ -2026,12 +2027,14 @@ async function balance_grouping_by_type(balances, type) {
     let unearned = 0;
     let account_type = "";
     let description = "";
+    let cashable = "";
     let found = grouped_balance.length > 0 ? true : false;
     for (var i = 0; i < grouped_balance.length; i++) {
       let obj = grouped_balance[i];
 
       account_type = obj.account_type;
       description = obj.description;
+      cashable = obj.cashable;
       earned = parseFloat(earned) + parseFloat(obj.earned);
       unearned = parseFloat(unearned) + parseFloat(obj.unearned);
     }
@@ -2052,6 +2055,7 @@ async function balance_grouping_by_type(balances, type) {
       unearned: unearned,
       account_type: account_type,
       description: description,
+      cashable: cashable
     });
   });
 }
@@ -2134,7 +2138,7 @@ async function update_balance(
               .osSendPush(
                 toSend,
                 strangers,
-                template.psnotcat,
+                template.psnotcde,
                 template.psmsptyp == "ACTION" ? true : false,
                 "SYS",
                 "",
@@ -2657,14 +2661,14 @@ function transaction_reversal(transaction_ref) {
       let trx_tc = await pstrnscd.findOne({
         where: {
           pstrnscd: trx.pstrxtcd
-        }, raw: true, attributes: ['pstrnscd', 'pstrnrev']
+        }, raw: true, attributes: ['pstrnscd', 'pstrnrec']
       });
       if (!trx_tc) return resolve(false);
 
       // Find Reversal TC
       let reversal_tc = await pstrnscd.findOne({
         where: {
-          pstrnscd: trx_tc.pstrnrev
+          pstrnscd: trx_tc.pstrnrec
         }, raw: true, attributes: ['pstrnscd']
       });
       if (!reversal_tc) return resolve(false);
@@ -2686,6 +2690,29 @@ function transaction_reversal(transaction_ref) {
         transacted_member.psrwluid,
         trx.pstrxrmk, "", "", trx.psrwpoid).then(() => { return resolve(true) });
     } else return resolve(false);
+  })
+}
+
+function get_product_by_type(cashable_ind) {
+  return new Promise(async (resolve, reject) => {
+    let option = {};
+    if (cashable_ind) {
+      option.psprdcid = 'Y'
+    } else if (_.isEmpty('' + cashable_ind)) {
+      // Do Nothing
+    } else {
+      option.psprdcid = 'N'
+    }
+
+    let prd = [];
+    let products = await psrwprdp.findAll({
+      where: option, raw: true, attributes: ['psprdcde', 'psprdcid']
+    });
+    for (var i = 0; i < products.length; i++) {
+      let obj = products[i];
+      prd.push(obj.psprdcde);
+    }
+    return resolve(prd);
   })
 }
 
@@ -2724,5 +2751,6 @@ module.exports = {
   cashable_noncashable_inquiry_by_policy,
   fc_profiling,
   get_cashable_account_with_balance,
-  transaction_reversal
+  transaction_reversal,
+  get_product_by_type
 };

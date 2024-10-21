@@ -83,7 +83,7 @@ exports.list = async (req, res) => {
 
   if (!_.isEmpty(req.query.pscmkcde)) {
     option.pscmkcde = req.query.pscmkcde;
-  } else if(req.query.psrqtmkr!==req.user.psusrunm){
+  } else if (req.query.psrqtmkr !== req.user.psusrunm) {
     let usrgrp = await prwrkusr.findOne({
       where: { prwrkusr: req.user.psusrunm },
       raw: true,
@@ -103,12 +103,12 @@ exports.list = async (req, res) => {
       }
 
       option.pscmkcde = cmkparArr;
-    }else{
-      option.pscmkcde = []
+    } else {
+      option.pscmkcde = [];
     }
   }
 
-  let option2 = { psrwpoid:[]};
+  let option2 = { psrwpoid: [] };
   let arr = [];
   let policies = [];
   if (!_.isEmpty(req.query.psrwaveh)) {
@@ -140,7 +140,7 @@ exports.list = async (req, res) => {
     arr.push({ psrwmuid: members.map((member) => member.psrwmuid) });
   }
 
-  let       policyArr = []
+  let policyArr = [];
   if (!_.isEmpty(req.query.psrwpoid)) {
     policyArr.push(
       // { psrwpoid: { [Op.like]: "%" + req.query.psrwpoid + "%" } },
@@ -148,12 +148,12 @@ exports.list = async (req, res) => {
     );
   }
 
-  if (arr.length > 0||policyArr.length>0) {
+  if (arr.length > 0 || policyArr.length > 0) {
     let newArr = [];
-    if(arr.length>0)newArr.push({ [Op.or]: arr });
+    if (arr.length > 0) newArr.push({ [Op.or]: arr });
     if (req.query.psrwaveh)
       newArr.push({ psrwpoid: policies.map((policy) => policy.psrwpoid) });
-    if(req.query.psrwpoid ) newArr.push(policyArr)
+    if (req.query.psrwpoid) newArr.push(policyArr);
 
     option2 = {
       [Op.and]: newArr,
@@ -173,7 +173,7 @@ exports.list = async (req, res) => {
       }
       option.psrqtbdy = { [Op.or]: arr };
     } else {
-      option.psrqtbdy= [];
+      option.psrqtbdy = [];
     }
   }
 
@@ -226,10 +226,13 @@ exports.list = async (req, res) => {
       obj.psrqtmkrdsc = user.psusrnam ? user.psusrnam : "";
     }
 
-    if(obj.pscmkcde==="CTRX"){
-      let tranCode = (JSON.parse(obj.psrqtbdy)).pstrxtcd
-      let trans = await pstrnscd.findOne({where:{pstrnscd:tranCode},raw:true})
-      if(trans) obj.pstrndsc = trans.pstrndsc
+    if (obj.pscmkcde === "CTRX") {
+      let tranCode = JSON.parse(obj.psrqtbdy).pstrxtcd;
+      let trans = await pstrnscd.findOne({
+        where: { pstrnscd: tranCode },
+        raw: true,
+      });
+      if (trans) obj.pstrndsc = trans.pstrndsc;
     }
 
     obj.psrqtstd = await common.formatDate(obj.psrqtstd, "-");
@@ -298,11 +301,18 @@ exports.findOne = async (req, res) => {
             cmkrqt.psrqtmkrdsc = user.psusrnam ? user.psusrnam : "";
           }
 
-          if(cmkrqt.pscmkcde==="CTRX"){
-            let memberId = (JSON.parse(cmkrqt.psrqtbdy)).psrwmuid
-            let member = await psrwdmbr.findOne({where:{psrwmuid:memberId},raw:true})
-            let policy_id = (JSON.parse(cmkrqt.psrqtbdy)).psrwpoid
-            if(member&&policy_id) cmkrqt.headers = await rewards_common.format_header(member,policy_id)
+          if (cmkrqt.pscmkcde === "CTRX") {
+            let memberId = JSON.parse(cmkrqt.psrqtbdy).psrwmuid;
+            let member = await psrwdmbr.findOne({
+              where: { psrwmuid: memberId },
+              raw: true,
+            });
+            let policy_id = JSON.parse(cmkrqt.psrqtbdy).psrwpoid;
+            if (member && policy_id)
+              cmkrqt.headers = await rewards_common.format_header(
+                member,
+                policy_id
+              );
           }
           return returnSuccess(200, cmkrqt, res);
         } else return returnError(req, 500, "NORECORDFOUND", res);
@@ -360,12 +370,21 @@ exports.approve = async (req, res) => {
           mntuser: req.user.psusrunm,
         };
 
-        if(req.body.psrqtsts==="APV"&&rqt.pscmkcde==="CTRX"){
-            let psrwaccn = JSON.parse(rqt.psrqtbdy).psrwaccn
-            let pstrxtcd = JSON.parse(rqt.psrqtbdy).pstrxtcd
-            let trans = await pstrnscd.findOne({where:{pstrnscd:pstrxtcd},raw:true})
-            let balance = (await rewards_common.account_balance_inquiry(psrwaccn)).earned
-            if(trans&&trans.pstrndcr==="DR"&&balance<parseFloat((JSON.parse(rqt.psrqtbdy)).pstrxamt)) return returnError(req,500,"INSUFFICIENTBALANCE",res)
+        if (req.body.psrqtsts === "APV" && rqt.pscmkcde === "CTRX") {
+          let psrwaccn = JSON.parse(rqt.psrqtbdy).psrwaccn;
+          let pstrxtcd = JSON.parse(rqt.psrqtbdy).pstrxtcd;
+          let trans = await pstrnscd.findOne({
+            where: { pstrnscd: pstrxtcd },
+            raw: true,
+          });
+          let balance = (await rewards_common.account_balance_inquiry(psrwaccn))
+            .earned;
+          if (
+            trans &&
+            trans.pstrndcr === "DR" &&
+            balance < parseFloat(JSON.parse(rqt.psrqtbdy).pstrxamt)
+          )
+            return returnError(req, 500, "INSUFFICIENTBALANCE", res);
         }
 
         const t = await connection.sequelize.transaction();
@@ -381,67 +400,28 @@ exports.approve = async (req, res) => {
           })
           .then(async () => {
             let errFlag = false;
-let url =  "http://localhost:"+process.env.PORT+"/api/"+
-  (req.body.psrqtsts === "APV"
-    ? cmkpar.pscmkaac
-    : cmkpar.pscmkrac)
-            if (req.body.psrqtsts === "REJ" || req.body.psrqtsts === "APV") {
+            let url =
+              "http://localhost:" +
+              process.env.PORT +
+              "/api/" +
+              (req.body.psrqtsts === "APV" ? cmkpar.pscmkaac : cmkpar.pscmkrac);
+            if ((req.body.psrqtsts === "REJ" && cmkpar.pscmkrac )|| req.body.psrqtsts === "APV" && cmkpar.pscmkaac) {
               await axios
-                .post(
-                 url,
-                  JSON.parse(req.body.psrqtbdy),
-                  {
-                    headers: {
-                      "api-key": process.env.API_KEY,
-                      Authorization: req.headers.authorization,
-                    },
-                    httpsAgent: new https.Agent({rejectUnauthorized:false})
-                  }
-                )
+                .post(url, JSON.parse(req.body.psrqtbdy), {
+                  headers: {
+                    "api-key": process.env.API_KEY,
+                    Authorization: req.headers.authorization,
+                  },
+                  httpsAgent: new https.Agent({ rejectUnauthorized: false }),
+                })
                 .then(async function (response) {
-                  if(response.status>=400){
-                     await t.rollback();
-                      errFlag = true;
+                  if (response.status >= 400) {
+                    await t.rollback();
+                    errFlag = true;
 
-                      console.log(err);
-                      return returnError(req, 500, "UNEXPECTEDERROR", res);
+                    console.log(err);
+                    return returnError(req, 500, "UNEXPECTEDERROR", res);
                   }
-                  let notipf = await psnotipf.findOne({
-                    where: {
-                      psnotcde:
-                        new_rqt.psrqtsts === "APV" ? "RQTAPV" : "RQTREJ",
-                    },
-                    raw: true,
-                  });
-                  let user = await psusrprf.findOne({
-                    where: { psusrunm: rqt.psrqtmkr },
-                    raw: true,
-                    attributes: ["psusreml"],
-                  });
-                  let message = await common.formatTemplate(notipf, 1, {});
-
-                  await general
-                    .sendEmail(
-                      req,
-                      user.psusreml,
-                      message.title,
-                      message.msg,
-                      "MBR",
-                      true,
-                      "",
-                      "",
-                      "",
-                      [],
-                      ""
-                    )
-                    .catch(async (err) => {
-                      // await t.rollback();
-                      // errFlag = true;
-
-                      console.log("Send Email Error");
-                      console.log(err);
-                      // return returnError(req, 500, "SENDEMAILERROR", res);
-                    });
                 })
                 .catch(async function (error) {
                   console.log(error);
@@ -451,6 +431,41 @@ let url =  "http://localhost:"+process.env.PORT+"/api/"+
                 });
             }
             if (!errFlag) {
+              let notipf = await psnotipf.findOne({
+                where: {
+                  psnotcde: new_rqt.psrqtsts === "APV" ? "RQTAPV" : "RQTREJ",
+                },
+                raw: true,
+              });
+              let user = await psusrprf.findOne({
+                where: { psusrunm: rqt.psrqtmkr },
+                raw: true,
+                attributes: ["psusreml"],
+              });
+              let message = await common.formatTemplate(notipf, 1, {});
+
+              await general
+                .sendEmail(
+                  req,
+                  user.psusreml,
+                  message.title,
+                  message.msg,
+                  "MBR",
+                  true,
+                  "",
+                  "",
+                  "",
+                  [],
+                  ""
+                )
+                .catch(async (err) => {
+                  // await t.rollback();
+                  // errFlag = true;
+
+                  console.log("Send Email Error");
+                  console.log(err);
+                  // return returnError(req, 500, "SENDEMAILERROR", res);
+                });
               await t.commit();
               common.writeMntLog(
                 "pscmkrqt",
@@ -466,7 +481,7 @@ let url =  "http://localhost:"+process.env.PORT+"/api/"+
             }
           })
           .catch(async (err) => {
-            await t.rollback()
+            await t.rollback();
             console.log(err);
             return returnError(req, 500, "UNEXPECTEDERROR", res);
           });

@@ -306,6 +306,7 @@ exports.check_claim_eligibility = async (req, res) => {
   if (!req.body.veh_no) errorObj.veh_no = "FIELDISREQUIRED";
   if (!req.body.dateOfAccident) errorObj.dateOfAccident = "FIELDISREQUIRED";
   if (!req.body.claimType) errorObj.claimType = "FIELDISREQUIRED";
+  if (!req.body.policyNo) errorObj.policyNo = "FIELDISREQUIRED";
 
   if (!_.isEmpty(errorObj)) {
     return returnError(req, 400, errorObj, res);
@@ -330,7 +331,8 @@ exports.check_claim_eligibility = async (req, res) => {
   let body = {
     vehicleNumber: req.body.veh_no,
     dateOfAccident: req.body.dateOfAccident,
-    claimType: req.body.claimType
+    claimType: req.body.claimType,
+    policyNumber: req.body.policyNo
   }
 
   await common

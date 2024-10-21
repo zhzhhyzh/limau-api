@@ -17,6 +17,7 @@ const common = require("../common/common");
 const rewardsCommon = require("../common/rewards-common");
 const sequelize = db.Sequelize;
 const connection = require("../common/db");
+const vehicle_common = require("../common/vehicle-common");
 
 // Input Validation
 const validatePsrwdpolInput = require("../validation/psrwdpol-validation");
@@ -78,7 +79,7 @@ exports.list = async (req, res) => {
     }
     if (!_.isEmpty(obj.psrwduid)) {
       let mbr = await psrwdmbr.findOne({
-        where: { psrwmuid: obj.psrwduid },
+        where: { psrwpuid: obj.psrwduid },
         raw: true,
         attributes: ["psrwmbnm"],
       });
@@ -86,11 +87,22 @@ exports.list = async (req, res) => {
     }
     if (!_.isEmpty(obj.psrwhoid)) {
       let mbr = await psrwdmbr.findOne({
-        where: { psrwmuid: obj.psrwhoid },
+        where: { psrwpuid: obj.psrwhoid },
         raw: true,
         attributes: ["psrwmbnm"],
       });
       if (mbr) obj.psrwhoiddsc = mbr.psrwmbnm ? mbr.psrwmbnm : "";
+      else {
+        const headers_i2go = {
+          "Content-Type": 'application/json',
+          "Authorization": 'i2go ' + process.env.I2GO_SYSTEM_TOKEN
+        }
+
+        let mbr_name = await vehicle_common.get_bp_information(headers_i2go, obj.psrwhoid, req.user.psusrunm).catch(err => {
+          return "";
+        });
+        if (mbr_name && !_.isEmpty(mbr_name)) obj.psrwhoiddsc = mbr_name;
+      }
     }
 
     // let accounts = await psrwdacn.findAll({

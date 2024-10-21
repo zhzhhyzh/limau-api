@@ -4,7 +4,7 @@ const _ = require("lodash");
 const aws = require("aws-sdk");
 const path = require("path");
 const fs = require("fs");
-
+const createCsvWriter = require("csv-writer").createObjectCsvWriter;
 // Model
 const psdocmas = db.psdocmas;
 const Op = db.Sequelize.Op;
@@ -227,6 +227,37 @@ function checkFileExistence(filename) {
   })
 }
 
+function write_to_csv_standard(header, body, path, filename, type, reference) {
+  return new Promise(async (resolve, reject) => {
+    const csvWriter = createCsvWriter({
+      path: path,
+      header: header,
+      alwaysQuote: true,
+    });
+    if (!reference || _.isEmpty(reference)) reference = uuidv4() + ".csv";
+
+    csvWriter.writeRecords(body).then(async () => {
+      // Create Docmas
+      let created = await psdocmas.create({
+        psdocfnm: reference,
+        psdoconm: filename,
+        psdoctyp: type,
+        psdocext: ".csv"
+      });
+      created = created.get({ plain: true });
+
+      // Check Path
+      let destination_path = await path_mapping(type);
+      // Move the File to S3
+      await uploadS3Object(created, destination_path);
+
+      return resolve(reference);
+    }).catch(err => {
+      return reject(err);
+    })
+  })
+}
+
 function getFileObject(filename) {
   return new Promise(async (resolve, reject) => {
     let docmas = await psdocmas.findOne({
@@ -237,6 +268,17 @@ function getFileObject(filename) {
     if (docmas) return resolve(docmas);
     else return reject("DOCUMENTNOTFOUND");
   });
+}
+
+function checkFileExistLocal(docmas) {
+  return new Promise(async (resolve, reject) => {
+    const basePath = await path_mapping(docmas.psdoctyp);
+    const filePath = path.join(basePath, docmas.psdocfnm)
+
+    let exists = fs.existsSync(filePath);
+    if (!exists) return resolve(false);
+    else return resolve(filePath);
+  })
 }
 
 function path_mapping(type) {
@@ -331,5 +373,8 @@ module.exports = {
   uploadS3Object,
   getFileObject,
   deleteS3Object,
-  checkFileExistence
+  checkFileExistence,
+  write_to_csv_standard,
+  path_mapping,
+  checkFileExistLocal
 };
