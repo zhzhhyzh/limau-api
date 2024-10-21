@@ -235,22 +235,22 @@ function maintainWeatherSchedule() {
         try {
             console.log("Maintain Forecast Scheduler - Begin")
             //Get recipients
-            let member = await psmbrprf.findAll({
-                where: {
-                    [Op.or]: [
-                        { psmbrlkl: { [Op.ne]: '' } },
-                        { psmbrltn: { [Op.ne]: '' } },
-                    ]
-                }, raw: true
-            });
+            // let member = await psmbrprf.findAll({
+            //     where: {
+            //         [Op.or]: [
+            //             { psmbrlkl: { [Op.ne]: '' } },
+            //             { psmbrltn: { [Op.ne]: '' } },
+            //         ]
+            //     }, raw: true
+            // });
 
-            let recipientsArr = [];
-            if (member) {
-                for (var i = 0; i < member.length; i++) {
-                    let memberObj = member[i];
-                    recipientsArr.push(memberObj.psmbreml);
-                }
-            }
+            // let recipientsArr = [];
+            // if (member) {
+            //     for (var i = 0; i < member.length; i++) {
+            //         let memberObj = member[i];
+            //         recipientsArr.push(memberObj.psmbreml);
+            //     }
+            // }
 
             // Get weather parameter
             await pswthprm.findOne({
@@ -274,13 +274,13 @@ function maintainWeatherSchedule() {
                             }, raw: true, attributes: { exclude: ['prmntusr', 'updatedAt', 'createdAt'] }
                         }).then(async (scheduled) => {
                             if (scheduled) {
-                                await updateSchedule(recipientsArr, weatherParam, scheduled, "MORNING").then(() => {
+                                await updateSchedule("", weatherParam, scheduled, "MORNING").then(() => {
                                     console.log("Update Morning schedule completed.");
                                 }).catch((err) => {
                                     console.log("Update Morning schedule error: ", err);
                                 });
                             } else {
-                                await createSchedule(recipientsArr, weatherParam, templateInfo, "MORNING").then(() => {
+                                await createSchedule("", weatherParam, templateInfo, "MORNING").then(() => {
                                     console.log("Create Morning schedule completed.");
                                 }).catch((err) => {
                                     console.log("Create Morning schedule error: ", err);
@@ -288,7 +288,7 @@ function maintainWeatherSchedule() {
                             }
                         })
                     } else {
-                        await createSchedule(recipientsArr, weatherParam, templateInfo, "MORNING").then(() => {
+                        await createSchedule("", weatherParam, templateInfo, "MORNING").then(() => {
                             console.log("Create Morning schedule completed.");
                         }).catch((err) => {
                             console.log("Create Morning schedule error: ", err);
@@ -303,13 +303,13 @@ function maintainWeatherSchedule() {
                             }, raw: true, attributes: { exclude: ['prmntusr', 'updatedAt', 'createdAt'] }
                         }).then(async (scheduled) => {
                             if (scheduled) {
-                                await updateSchedule(recipientsArr, weatherParam, scheduled, "AFTERNOON").then(() => {
+                                await updateSchedule("", weatherParam, scheduled, "AFTERNOON").then(() => {
                                     console.log("Update Afternoon schedule completed.");
                                 }).catch((err) => {
                                     console.log("Update Afternoon schedule error: ", err);
                                 });
                             } else {
-                                await createSchedule(recipientsArr, weatherParam, templateInfo, "AFTERNOON").then(() => {
+                                await createSchedule("", weatherParam, templateInfo, "AFTERNOON").then(() => {
                                     console.log("Create Afternoon schedule completed.");
                                 }).catch((err) => {
                                     console.log("Create Afternoon schedule error: ", err);
@@ -317,7 +317,7 @@ function maintainWeatherSchedule() {
                             }
                         })
                     } else {
-                        await createSchedule(recipientsArr, weatherParam, templateInfo, "AFTERNOON").then(() => {
+                        await createSchedule("", weatherParam, templateInfo, "AFTERNOON").then(() => {
                             console.log("Create Afternoon schedule completed.");
                         }).catch((err) => {
                             console.log("Create Afternoon schedule error: ", err);
@@ -332,13 +332,13 @@ function maintainWeatherSchedule() {
                             }, raw: true, attributes: { exclude: ['prmntusr', 'updatedAt', 'createdAt'] }
                         }).then(async (scheduled) => {
                             if (scheduled) {
-                                await updateSchedule(recipientsArr, weatherParam, scheduled, "NIGHT").then(() => {
+                                await updateSchedule("", weatherParam, scheduled, "NIGHT").then(() => {
                                     console.log("Update Night schedule completed.");
                                 }).catch((err) => {
                                     console.log("Update Night schedule error: ", err);
                                 });
                             } else {
-                                await createSchedule(recipientsArr, weatherParam, templateInfo, "NIGHT").then(() => {
+                                await createSchedule("", weatherParam, templateInfo, "NIGHT").then(() => {
                                     console.log("Create Night schedule completed.");
                                 }).catch((err) => {
                                     console.log("Create Night schedule error: ", err);
@@ -346,7 +346,7 @@ function maintainWeatherSchedule() {
                             }
                         })
                     } else {
-                        await createSchedule(recipientsArr, weatherParam, templateInfo, "NIGHT").then(() => {
+                        await createSchedule("", weatherParam, templateInfo, "NIGHT").then(() => {
                             console.log("Create Night schedule completed.");
                         }).catch((err) => {
                             console.log("Create Night schedule error: ", err);
@@ -481,7 +481,7 @@ async function createSchedule(recipientsArr, weatherParam, templateInfo, session
             psmsptyp: "ACTVTY",
             psmspstp: "",
             pskeybdy: "",
-            psnotrcv: recipientsArr.join(";"),
+            psnotrcv: "",// recipientsArr.join(";"),
             psmsgtid: "",
             pswtftyp: session,
             crtuser: "SYS",
@@ -533,7 +533,7 @@ function updateSchedule(recipientsArr, weatherParam, scheduled, session) {
         await psnotsch.update({
             psschstd: startDate,
             psschndt: nextScheduleDate,
-            psnotrcv: recipientsArr.join(";"),
+            psnotrcv: ""//recipientsArr.join(";"),
         }, {
             where: {
                 id: scheduled.id

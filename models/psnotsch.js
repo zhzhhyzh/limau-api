@@ -68,7 +68,7 @@ module.exports = (sequelize, Sequelize) => {
             // Last Sent Reference Number
         },
         psnotrcv: {
-            type: Sequelize.STRING(255)
+            type: Sequelize.TEXT
             // Receipient - To
         },
         pssegcde: {
