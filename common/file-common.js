@@ -270,6 +270,17 @@ function getFileObject(filename) {
   });
 }
 
+function checkFileExistLocal(docmas) {
+  return new Promise(async (resolve, reject) => {
+    const basePath = await path_mapping(docmas.psdoctyp);
+    const filePath = path.join(basePath, docmas.psdocfnm)
+
+    let exists = fs.existsSync(filePath);
+    if (!exists) return resolve(false);
+    else return resolve(filePath);
+  })
+}
+
 function path_mapping(type) {
   return new Promise(async (resolve, reject) => {
     let path = "";
@@ -364,5 +375,6 @@ module.exports = {
   deleteS3Object,
   checkFileExistence,
   write_to_csv_standard,
-  path_mapping
+  path_mapping,
+  checkFileExistLocal
 };

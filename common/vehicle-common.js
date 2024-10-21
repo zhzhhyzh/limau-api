@@ -62,8 +62,13 @@ async function activate_tag(maindriver_id, policy_number, member_id) { // Damoov
   })
 }
 
-function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind, order_ind, member_id, main_driver_ind) {
+function get_policy_information(i2go_token, version_id, policy_ind, vehicle_ind, order_ind, member_id, main_driver_ind, order_id) {
   return new Promise(async (resolve, reject) => {
+    if (!version_id && _.isEmpty('' + version_id) && order_id && !_.isEmpty('' + order_id)) {
+      // Missing Version ID, use Order ID instead
+      let quotation = await get_quotation_information(i2go_token, order_id, member_id);
+      if (quotation && quotation.currentVersion) version_id = quotation.currentVersion;
+    }
     // Get Policy Version
     let get_version_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_policy_version_detail.url;
     get_version_url = get_version_url.replace("{{versionID}}", version_id);
@@ -233,7 +238,7 @@ function get_quotation_information(i2go_token, order_id, member_id) {
   })
 }
 
-function get_bp_information(i2go_token, partner_id, member_id) {
+function get_bp_information(i2go_token, partner_id, member_id, obj_indicator) {
   return new Promise(async (resolve, reject) => {
     let get_bp_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_driver_detail_specific.url;
     get_bp_url = get_bp_url.replace("{{partnerID}}", partner_id);
@@ -241,7 +246,7 @@ function get_bp_information(i2go_token, partner_id, member_id) {
       return "";
     });
     if (!bp) return resolve("");
-    else return resolve(bp.fullName)
+    else return resolve(obj_indicator ? bp : bp.fullName)
   })
 }
 
@@ -300,9 +305,9 @@ function create_vehicle_object(vehicle_i2go, holder_id, member_id, order_id, hea
       psvehnvc: veh_nvic
     }).then(async (resp) => {
       let created = resp.get({ plain: true });
-
-      if (!vehicle_app_name || _.isEmpty(vehicle_app_name)) {
-
+      // Check i2go have the vehicle app name
+      let veh_app_name = await getVehicle_field(vehicle_i2go.attributes, "app_vehicle");
+      if (!veh_app_name || _.isEmpty(veh_app_name)) {
         // Format Patch I2go Vehicle
         vehicle_i2go.attributes = await updVehicle_field(vehicle_i2go.attributes, "app_vehicle", "Application Vehicle ID", app_vehicle, app_vehicle);
 
@@ -359,8 +364,33 @@ function get_quotation_pricing(i2go_token, order_id, member_id) {
   })
 }
 
-function get_upcoming_payment(i2go_token, order_id) {
+function get_upcoming_payment(i2go_token, bp_id, policy_number, member_id) {
+  return new Promise(async (resolve, reject) => {
+    let get_upcoming_path = process.env.I2GO_BASE_URL;
+    let by_policy = false;
+    if (policy_number && !_.isEmpty(policy_number)) {
+      get_upcoming_path = get_upcoming_path + "" + i2goConfig.i2go_upcoming_payment.url;
+      get_upcoming_path = get_upcoming_path.replace("{{policy_number}}", policy_number);
+      by_policy = true;
+    } else {
+      get_upcoming_path = get_upcoming_path + "" + i2goConfig.i2go_upcoming_payment_byUser.url;
+      get_upcoming_path = get_upcoming_path.replace("{{user}}", bp_id)
+    }
 
+    let upcoming_payment = await common.getAPI(get_upcoming_path, {}, i2go_token, member_id, "C", true).catch(err => {
+      return "";
+    });
+    upcoming_payment = upcoming_payment.payments && upcoming_payment.payments.length > 0 ? upcoming_payment.payments : [];
+    let recurring_payment = [];
+    for (var i = 0; i < upcoming_payment.length; i++) {
+      let obj = upcoming_payment[i];
+      if (obj.paymentType == 'Recurring') {
+        recurring_payment.push(obj);
+        if (!by_policy) break;
+      }
+    }
+    return resolve(recurring_payment);
+  })
 }
 
 function get_partner_records(i2go_token, member_id, counter_indicator, counter_record_indicator, gap_indicator, policy_indicator, quotation_indicator, covernote_indicator, vehicle_indicator) {
@@ -565,11 +595,11 @@ function group_vehicle(orders, i2go_token, member_id) {
       let policy_start = "";
       let policy_end = "";
       let policy_holder = "";
-      if (obj && obj.item && obj.item.attributes.length > 0) {
+      if (obj && obj.item && obj.item.attributes && obj.item.attributes.length > 0) {
         let app_vehicle = await getVehicle_field(obj.item.attributes, "app_vehicle");
         if (obj.type == 'Policy' && i2go_token) {
           // Find Policy ID
-          let policy_information = await get_policy_information(i2go_token, id, true, true, false, member_id).catch(err => {
+          let policy_information = await get_policy_information(i2go_token, id, true, false, false, member_id).catch(err => {
             console.log(
               "Get Policy Information Error",
               err && err.response
@@ -614,7 +644,7 @@ function group_vehicle(orders, i2go_token, member_id) {
           type: obj.number.indexOf("GAP") != -1 ? "GAP" : obj.type,
           sub_type: obj.type == 'CoverNote' ? obj.item && obj.item.number.indexOf("GAP") != -1 ? "GAP" : "Policy" : "",
           number: obj.number,
-          vehicle_id: app_vehicle ? app_vehicle : false,
+          vehicle_id: app_vehicle ? app_vehicle : uuidv4(),
           order_id: obj.type == 'Quotation' ? id : "",
           version_id: obj.type == 'Policy' || obj.type == 'CoverNote' ? id : "",
           vehicle: obj.item,
@@ -661,7 +691,7 @@ function group_vehicle(orders, i2go_token, member_id) {
 
       itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.order_id, version_id: item.version_id });
       for (var j = 0; j < item.quotations.length; j++) {
-        itm[item.vehicle_id].grouped_vehicle.push({ order_id: item.quotations[j], version_id: "" });
+        itm[item.vehicle_id].quotations.push({ order_id: item.quotations[j], version_id: "" });
       }
       return itm;
     }, {});
@@ -830,5 +860,6 @@ module.exports = {
   get_partner_records,
   get_vehicle_quotation_count,
   get_vehicle_information,
-  group_vehicle
+  group_vehicle,
+  get_upcoming_payment
 };

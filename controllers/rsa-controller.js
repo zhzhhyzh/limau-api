@@ -94,6 +94,8 @@ exports.request = async (req, res) => {
                     pstrxlat: req.body.latitude,
                     pstrxpid: policy_id,
                     pstrxpnm: policy_number,
+                    other_destination: req.body.other_destination,
+                    workshop_id: req.body.workshop_id,
                     photos: photos
                 }, { "api-key": "e97dd6d8-6d83-42d2-b714-bd2335157c03" }, req.user.psmbruid, "C").then((resp) => {
                     return returnSuccess(200, { ticket_no: resp.message.ticket_no }, res);
@@ -129,6 +131,23 @@ exports.rsa_type = async (req, res) => {
             newRows.push({
                 key: obj.prgecode,
                 value: obj.prgedesc
+            });
+        }
+        return returnSuccess(200, newRows, res);
+    });
+}
+
+exports.workshops = async (req, res) => {
+    // Trigger GoAssist to Check Ticket Status
+    let url = "http://localhost:5010/api/ddl/workshops";
+    await common.getAPI(url, {}, { "api-key": "e97dd6d8-6d83-42d2-b714-bd2335157c03" }, req.user.psmbruid, "C").then((resp) => {
+        // Format Response
+        let newRows = [];
+        for (var i = 0; i < resp.message.length; i++) {
+            let obj = resp.message[i];
+            newRows.push({
+                key: obj.pswrsuid,
+                value: obj.pswrsnme
             });
         }
         return returnSuccess(200, newRows, res);

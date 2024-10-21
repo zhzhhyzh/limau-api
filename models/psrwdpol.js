@@ -84,13 +84,6 @@ module.exports = (sequelize, Sequelize) => {
     }
   }, { freezeTableName: true },
     {
-      uniqueKeys: {
-        unique_key: {
-          fields: [
-            'psrwmuid'
-          ]
-        }
-      },
       indexes: [
         {
           unique: true,

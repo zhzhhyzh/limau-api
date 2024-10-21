@@ -105,7 +105,20 @@ exports.list_cashable = async (req, res) => {
                 console.log("Get Bank Accounts Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
                 return [];
             });
-            if (banks.length > 0) create_bank_account = false;
+            let bank = "";
+            if (banks.length > 0) {
+                create_bank_account = false;
+
+                let found = false;
+                for (var j = 0; j < banks.length; j++) {
+                    let obj = banks[j];
+                    if (obj.isDefault) {
+                        bank = obj;
+                        found = true;
+                    }
+                }
+                if (!found) bank = banks[0];
+            }
 
             policy_cashable_amount.push({
                 policy_id: policy.policy.self.id,
@@ -113,7 +126,11 @@ exports.list_cashable = async (req, res) => {
                 policy_number: policy.policy.number,
                 cashable_balance: balance,
                 holder_name: holder_name,
-                create_bank_account: create_bank_account
+                create_bank_account: create_bank_account,
+                bank_name: bank && bank.bankName ? bank.bankName : "",
+                account_number: bank && bank.accountNumber ? bank.accountNumber : "",
+                account_id: bank && bank.self && bank.self.id ? bank.self.id : "",
+                bank_id: bank && bank.self && bank.self.id ? bank.self.id : ""
             });
         }
     }
