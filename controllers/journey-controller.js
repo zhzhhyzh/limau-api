@@ -437,6 +437,7 @@ exports.create_vehicle = async (req, res) => {
     let veh_variant = req.body.veh_variant ? req.body.veh_variant : "";
     let veh_year = req.body.veh_year ? req.body.veh_year : "";
     let windscreen_rec_sum_amount = 0;
+    let veh_body_type = "";
 
     // Change to validate against NVIC & Policy Holder
     if (type == 'NEW') {
@@ -466,7 +467,7 @@ exports.create_vehicle = async (req, res) => {
         // }
 
         let exists = await psmbrveh.findOne({
-            where: option
+            where: option, raw: true
         });
 
         if (exists) return returnError(req, 500, "RECORDEXISTS", res);
@@ -673,7 +674,6 @@ exports.create_vehicle = async (req, res) => {
 
         if (newFlag) {
             // 1. To Get Vehicle Information
-            let veh_body_type = "";
             let veh_built_type = "";
             let veh_cc = "";
             veh_nvic = "";
@@ -891,7 +891,7 @@ exports.create_vehicle = async (req, res) => {
         if (exists) return returnError(req, 500, "RECORDEXISTS", res);
 
         // 1. To Get Vehicle Information
-        let veh_body_type = "";
+        veh_body_type = "";
         let veh_built_type = "";
         let veh_cc = "";
         veh_nvic = "";
@@ -1126,6 +1126,8 @@ exports.create_vehicle = async (req, res) => {
                 veh_built_type = await getVehicle_field(i2go_vehicle.attributes, "local_import_indicator");
                 veh_cc = await getVehicle_field(i2go_vehicle.attributes, "cubic_capacity");
                 seat_capacity = await getVehicle_field(i2go_vehicle.attributes, "seat_capacity");
+                vehicle_sum_insured = await getVehicle_field(i2go_vehicle.attributes, "original_vehicle_selling_price");
+                req.body.postcode = await getVehicle_field(i2go_vehicle.attributes, "vehicle_used_location_postcode");
             }
         } else {
             veh_chassis = req.body.veh_chassis ? req.body.veh_chassis : "";
@@ -1138,6 +1140,7 @@ exports.create_vehicle = async (req, res) => {
             veh_year = req.body.veh_year ? req.body.veh_year : "";
             veh_description = req.body.veh_description ? req.body.veh_description : req.body.veh_variant;
             vehicle_appname = uuidv4();
+            veh_sum_insured = req.body.veh_buying_price ? req.body.veh_buying_price : 0;
 
             let err_ind = false;
             let errors = {};
@@ -1173,6 +1176,10 @@ exports.create_vehicle = async (req, res) => {
                 err_ind = true;
                 errors.veh_year = "FIELDISREQUIRED"
             }
+            if (!veh_sum_insured || _.isEmpty('' + veh_sum_insured) || veh_sum_insured == 0) {
+                err_ind = true;
+                errors.veh_sum_insured = "FIELDISREQUIRED"
+            }
 
             if (err_ind) return returnError(req, 400, errors, res);
 
@@ -1193,7 +1200,7 @@ exports.create_vehicle = async (req, res) => {
                 veh_cc = ism_info.data.cubicCapacity;
                 seat_capacity = ism_info.data.seat;
             }
-
+            req.body.postcode = "-";
         }
 
         // Format Body
@@ -1543,7 +1550,7 @@ exports.create_vehicle = async (req, res) => {
     });
     if (!create_vehicle) return returnError(req, 500, "UNEXPECTEDERROR", res);
     else {
-        let policy_startDate = type == 'NEW' ? new Date() : new Date(effective_date);
+        let policy_startDate = type == 'NEW' || type == 'GAP' ? new Date() : new Date(effective_date);
         // let policy_startDate = new Date();
         let start_dateYYYY = policy_startDate.getFullYear();
         let start_dateMM = policy_startDate.getMonth() + 1;
@@ -1561,8 +1568,8 @@ exports.create_vehicle = async (req, res) => {
             product_plan_id = process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.gap_product_plan_id + "/";
         }
         const body_incomplete = {
-            "product": process.env.I2GO_BASE_URL + "/api/v3/product-service/products/" + i2goConfig.i2go_key.product_id + "/",
-            "productPlan": process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + i2goConfig.i2go_key.product_plan_id + "/",
+            "product": process.env.I2GO_BASE_URL + "/api/v3/product-service/products/" + product_id + "/",
+            "productPlan": process.env.I2GO_BASE_URL + "/api/v3/product-service/plans/" + product_plan_id + "/",
             "holder": process.env.I2GO_BASE_URL + "/api/v3/business-partner-service/business-partners/" + req.body.customer_id + "/",
             "policyTerm": "Yearly",
             "paymentScheme": "Monthly",
@@ -1627,9 +1634,14 @@ exports.create_vehicle = async (req, res) => {
         // Check if have previous vehicle
         let prev_vehicle = await psmbrveh.findOne({
             where: {
-                psmbruid: req.user.psmbruid
+                psmbruid: req.user.psmbruid,
+                psvehfav: "Y"
             }, raw: true, attributes: ['psvehfav']
         });
+
+        // Default isFav
+        let isFav = "N";
+        if (type != 'GAP' && !prev_vehicle) isFav = "Y"
 
         // Create psmbrveh Records
         await psmbrveh.create({
@@ -1641,7 +1653,7 @@ exports.create_vehicle = async (req, res) => {
             psmbrvid: create_vehicle.self.id,
             psvehchs: veh_chassis,
             psvehcpl: veh_no && !_.isEmpty(veh_no) ? veh_no : "NA",
-            psvehfav: prev_vehicle ? prev_vehicle.psvehfav == "Y" ? "N" : "Y" : "Y",
+            psvehfav: isFav,
             psvehact: "Y",
             psvehbtp: veh_style,
             psvehclr: "BLK",

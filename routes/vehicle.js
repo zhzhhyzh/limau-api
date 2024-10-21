@@ -151,4 +151,19 @@ router.get("/vehicle_image", authenticateRoute, vehicle.get_vehicle_image);
 // @access  Private
 router.get("/payment_history", authenticateRoute, vehicle.payment_history);
 
+// @route   POST api/vehicle/update_renewal
+// @desc    Update Renwal for Policy
+// @access  Private
+router.post("/update_renewal", authenticateRoute, vehicle.update_renewal);
+
+// @route   GET api/vehicle/get_quotation
+// @desc    Get Policy's Quotation
+// @access  Private
+router.get("/get_quotation", authenticateRoute, vehicle.get_quotation);
+
+// @route   GET api/vehicle/get_quotation_type
+// @desc    Get Quotation Type
+// @access  Private
+router.get("/get_quotation_type", authenticateRoute, vehicle.get_quotation_type);
+
 module.exports = router;
