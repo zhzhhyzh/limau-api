@@ -298,7 +298,7 @@ exports.list_vehicles_new = async (req, res) => {
       let obj = newRows[i];
 
       // Removed Vehicle, no need to process
-      if (obj.item.isRemoved) continue;
+      if (obj.vehicle.isRemoved) continue;
 
       // Format Vehicle Details
       let vehicle_name = await getVehicle_field(obj.vehicle.attributes, "app_vehicle");
@@ -2329,6 +2329,7 @@ exports.view_vehicle_new = async (req, res) => {
   let quotations = [];
   let vehicle = {};
   let current_type = "";
+  let policy_obj = {};
   for (var i = 0; i < id.length; i++) {
     let obj = id[i];
 
@@ -2340,10 +2341,6 @@ exports.view_vehicle_new = async (req, res) => {
     else if (i == 0 && order_id && !_.isEmpty('' + order_id) && current_type == "") current_type = 'Q';
 
     if ((!version_id || _.isEmpty('' + version_id)) && (!order_id || _.isEmpty('' + order_id))) continue;
-    if (current_type == 'P' && order_id && !_.isEmpty('' + order_id)) {
-      quotations.push(order_id);
-      continue;
-    }
 
     if (!version_id || _.isEmpty('' + version_id)) {
       // Get Policy Version by Quotation
@@ -2691,8 +2688,17 @@ exports.view_vehicle_new = async (req, res) => {
       if (renewal) new_vehicle.auto_renewal = "Y"
       else new_vehicle.auto_renewal = 'N'
 
+      if (new_vehicle.policy_number.indexOf("LMI-MT") >= 0) {
+        policy_obj = new_vehicle;
+        policy_obj.policy_id = policy.self.id
+      }
       policies.push(new_vehicle);
     } else continue;
+  }
+
+  if (policy_obj) {
+    // Get Quotations
+    quotations = await vehicle_common.get_quotation(headers_i2go, policy_obj.vehicle_name, policy_obj.policy_number, policy_obj.policy_id, member.psmbrpid, req.user.psmbruid, true);
   }
 
   return returnSuccess(200, { data: policies, quotations }, res);
@@ -2945,7 +2951,7 @@ exports.get_vehicle_image = async (req, res) => {
       }
     } else {
       // Get Local Vehicle
-      vehicle = await psmbrveh.findOne({  
+      vehicle = await psmbrveh.findOne({
         where: {
           psvehnme: vehicle_name
         },
@@ -3441,6 +3447,8 @@ exports.get_pricing = async (req, res) => {
       let benefits = {};
       let quot_type = await quotation_type(quotation);
       let upcoming_terms = "";
+      let topup_response = {};
+      let isTopup = false;
       if (quot_type == 'Motor') {
         // Get Windscreen Recommended Sum Insured
         let get_windscreen_sum_insured_url =
@@ -3522,6 +3530,28 @@ exports.get_pricing = async (req, res) => {
         // Get MTA Terms
         if (quotation.policyVersion && quotation.policyVersion.id)
           upcoming_terms = await get_upcoming_payment(quotation.policyVersion.id, headers_i2go, req.user.psmbruid);
+
+        // Call Topup API
+        let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
+        topup_url = topup_url.replace("{{incompleteOrderID}}", order_id);
+
+        let topup_resp = await common.getAPI(topup_url, {}, headers_i2go, member.psmbruid, 'C', true).catch(err => {
+          console.log(
+            "Get Topup Response Error",
+            err && err.response
+              ? err.response.data
+                ? err.response.data
+                : err.response
+              : err
+          );
+          return "";
+        });
+
+        if (topup_resp && !_.isEmpty('' + topup_resp)) {
+          isTopup = true;
+          topup_response.amount = topup_resp && topup_resp.Amount ? topup_resp.Amount : 0;
+          topup_response.description = topup_resp && topup_resp.ProdDesc ? topup_resp.ProdDesc : "";
+        }
       }
       /*else if (quot_type == 'MTA') {
 
@@ -3586,6 +3616,14 @@ exports.get_pricing = async (req, res) => {
         quotation_type: quot_type
       };
 
+      if (isTopup) {
+        quotation_obj.recurring_amount = await format_decimalToFixed(topup_response.amount);
+        quotation_obj.recurring_description = topup_response.description;
+      } else {
+        quotation_obj.recurring_amount = "0.00";
+        quotation_obj.recurring_description = "";
+      }
+      
       if (sm_roadTax || oy_roadTax) {
         if (quot_type == 'Motor') {
           // Format Road Tax Address
@@ -7841,6 +7879,7 @@ exports.get_quotation = async (req, res) => {
   let quotations = [];
   let quotation_ids = [];
   let policy = "";
+  let version_id = "";
   for (var i = 0; i < orders.length; i++) {
     let order = orders[i];
     if (order.type == "Quotation") {
@@ -7858,7 +7897,7 @@ exports.get_quotation = async (req, res) => {
           quotation_ids.push(order_id);
         }
       } else continue;
-    } else if (order.type == 'Policy' && order.number.indexOf('LMI_MT') >= 0) {
+    } else if (order.type == 'Policy' && order.number.indexOf('LMI-MT') >= 0) {
       let vehicle_name = await getVehicle_field(
         order.item.attributes,
         "app_vehicle"
@@ -7866,6 +7905,8 @@ exports.get_quotation = async (req, res) => {
 
       if (vehicle_name && vehicle_name == vehicle_id) {
         policy = order;
+        version_id = order['href'].split("/");
+        version_id = version_id[version_id.length - 1];
       }
     }
   }
@@ -7891,29 +7932,37 @@ exports.get_quotation = async (req, res) => {
     let payment = upcoming_payments[i];
     if (!quotation_ids.includes(payment.quotationId)) {
       if (payment.transactionType != 'Cancelled')
-        quotation_ids.push(payment.quotationid);
+        quotation_ids.push(payment.quotationId);
     }
   }
 
-  // Find Endorsement Draft (Quotation) 
-  let get_endorsement_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_draft.url;
-  get_endorsement_quotation_url = get_endorsement_quotation_url.replace("{{policyID}}", policy.self.id);
+  if (version_id && !_.isEmpty('' + version_id)) {
+    // Get Policy Information
+    let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, false, false, req.user.psmbruid).catch(err => {
+      return "";
+    });
+    if (policy_information && !_.isEmpty('' + policy_information)) {
+      // Find Endorsement Draft (Quotation) 
+      let get_endorsement_quotation_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_get_draft.url;
+      get_endorsement_quotation_url = get_endorsement_quotation_url.replace("{{policyID}}", policy_information.policy.self.id);
 
-  let endorsement_quotation = await common.getAPI(get_endorsement_quotation_url, {}, headers_i2go, member.psmbruid, "C", true).catch(err => {
-    console.log(
-      "Get Endorsement Quotation Error",
-      err && err.response
-        ? err.response.data
-          ? err.response.data
-          : err.response
-        : err
-    );
-    return [];
-  });
+      let endorsement_quotation = await common.getAPI(get_endorsement_quotation_url, {}, headers_i2go, member.psmbruid, "C", true).catch(err => {
+        console.log(
+          "Get Endorsement Quotation Error",
+          err && err.response
+            ? err.response.data
+              ? err.response.data
+              : err.response
+            : err
+        );
+        return [];
+      });
 
-  for (var i = 0; i < endorsement_quotation.length; i++) {
-    if (!quotation_ids.includes(endorsement_quotation[i].incompleteOrder.id)) {
-      quotation_ids.push(endorsement_quotation[i].incompleteOrder.id);
+      for (var i = 0; i < endorsement_quotation.length; i++) {
+        if (!quotation_ids.includes(endorsement_quotation[i].incompleteOrder.id)) {
+          quotation_ids.push(endorsement_quotation[i].incompleteOrder.id);
+        }
+      }
     }
   }
 

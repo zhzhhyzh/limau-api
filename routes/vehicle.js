@@ -99,7 +99,7 @@ router.post("/activate_covernote", authenticateRoute, vehicle.activate_covernote
 // @route   POST api/vehicle/update_setting
 // @desc    Update Quotation Setting
 // @access  Private
-router.post("/update_setting", authenticateRoute, vehicle.update_setting);
+router.post("/update_setting", authenticateRoute, vehicle.update_renewal);
 
 // @route   POST api/vehicle/upload_attachment
 // @desc    Upload Attachment to Quotation
