@@ -1023,6 +1023,9 @@ exports.home = async (req, res) => {
   // Renew I2Go Token
   await token_common.check_token_validity(member.psmbruid, "I")
 
+  // Renew Damoov Token
+  await token_common.check_token_validity(member.psmbruid, "D")
+
   return returnSuccess(200, data, res);
 };
 
