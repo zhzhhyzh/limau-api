@@ -25,7 +25,7 @@ module.exports = (sequelize, Sequelize) => {
         pscshrqs: {
             type: Sequelize.STRING(10),
             defaultValue: "PEN"
-            // Request Status 
+            // Request Status
         },
         pscshrsd: {
             type: Sequelize.DATE,
@@ -60,8 +60,8 @@ module.exports = (sequelize, Sequelize) => {
                 {
                     unique: true,
                     fields: [
-                        'pscshref',
-                        'psrwmuid'
+                        'pstrnscd',
+                        'psprdcde'
                     ]
                 }
             ]

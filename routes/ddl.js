@@ -106,7 +106,7 @@ router.get("/psusrprf", authenticateRoute, async (req, res) => {
     .findAll({
       where: option,
       raw: true,
-      attributes: ["psusrunm", "psusrnam", "psusreml","psusrphn"],
+      attributes: ["psusrunm", "psusrnam", "psusreml"],
     })
     .then((mbr) => {
       if (mbr) return returnSuccess(200, { data: mbr }, res);

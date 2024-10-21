@@ -1052,12 +1052,7 @@ exports.findQuotation = async (req, res) => {
 }
 
 exports.update_color = async (req, res) => {
-    let vehicle_id = req.body.veh_id ? req.body.veh_id : "";
-    if (!vehicle_id || _.isEmpty('' + vehicle_id)) {
-        vehicle_id = req.body.vehicle_id ? req.body.vehicle_id : "";
-    }
-
-    if (!vehicle_id || _.isEmpty('' + vehicle_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+    if (!req.body.vehicle_id) return returnError(req, 500, "RECORDIDISREQUIRED", res);
     // Validation
     const veh_clr = req.body.veh_clr ? req.body.veh_clr : "";
     if (!veh_clr || _.isEmpty(veh_clr)) return returnError(req, 400, { veh_clr: "FIELDISREQUIRED" }, res);
@@ -1071,7 +1066,7 @@ exports.update_color = async (req, res) => {
             // Find Vehicle
             let vehicle = await psmbrveh.findOne({
                 where: {
-                    psvehnme: vehicle_id,
+                    psmbrvid: req.body.vehicle_id,
                 }, raw: true
             });
             if (vehicle) {
@@ -2592,10 +2587,6 @@ exports.get_additional = async (req, res) => {
 
 exports.search_vehicle = async (req, res) => {
     let veh_no = req.body.veh_no ? req.body.veh_no : "";
-    let validate_ncd = req.body.validate_ncd ? req.body.validate_ncd : "N";
-    let version_id = req.body.version_id ? req.body.version_id : "";
-    let old_car_reg = req.body.old_car_reg ? req.body.old_car_reg : "";
-
     if (!veh_no || _.isEmpty(veh_no)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
 
     let member = await psmbrprf.findOne({
@@ -2608,89 +2599,6 @@ exports.search_vehicle = async (req, res) => {
     const headers_i2go = {
         "Content-Type": 'application/json',
         "Authorization": 'i2go-id ' + member.psmbrptk//"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
-    }
-    let validate_ncd_response = {};
-    if (validate_ncd == 'Y') {
-        // Search Policy
-        let policy_information = await vehicle_common.get_policy_information(headers_i2go, version_id, true, true, false, req.user.psmbruid).catch(err => {
-            return "";
-        });
-
-        if (policy_information) {
-            // To Get Policy Holder ID Number
-            let policy_holder_id = policy_information && policy_information.policy.holder.id;
-            if (!policy_holder_id || _.isEmpty('' + policy_holder_id)) validate_ncd_response = {};
-            else {
-                let bp_information = await vehicle_common.get_bp_information(headers_i2go, policy_holder_id, req.user.psmbruid, true).catch(err => {
-                    return "";
-                });
-                if (!bp_information || _.isEmpty('' + bp_information)) validate_ncd_response = {};
-                else {
-                    let cust_id_number = bp_information.idNumber;
-
-                    // To Get Vehicle Car Plate Number & Chassis Number
-                    let veh_no = await vehicle_common.getVehicle_field(policy_information.vehicle.attributes, "vehicle_registration_number");
-                    if (!veh_no || _.isEmpty('' + veh_no)) validate_ncd_response = {};
-                    let veh_chassis = await vehicle_common.getVehicle_field(policy_information.vehicle.attributes, "chassis_number");
-
-                    // Search ISM for NCD Information
-                    let get_ncd_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_ncd_information.url;
-                    let get_ncd_body = {
-                        "ins_code": 450,
-                        "ref_no": "ENQ01",
-                        "doctype": "ENQ", // Static
-                        "pre_veh_no": old_car_reg ? old_car_reg : veh_no, // From SJ
-                        "id_no_1": cust_id_number, // From SJ
-                        "cover_type": "3",
-                        "veh_class": "02",
-                        "veh_used": "1",
-                        "cur_veh_no": veh_no && !_.isEmpty(veh_no) ? veh_no : "NA", // From SJ
-                        "cur_chassis_no": veh_chassis && !_.isEmpty('' + veh_chassis) ? veh_chassis : new Date().getTime()// From SJ
-                    }
-                    let ncd_information = await common.postAPI(get_ncd_url, get_ncd_body, headers_i2go, req.user.psmbruid, "C").catch(err => {
-                        console.log("Get Customer Information Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-                        if (err.data?.respCode == '008') return '008';
-                        else {
-                            err_message = err && err.response ? err.response.data ? err.response.data : err.response : err;
-                            err_message = JSON.stringify(err_message);
-                            validate_ncd_response = {};
-                            return "";
-                        }
-                    });
-                    if (ncd_information && ncd_information != '008') {
-                        ncd_information = ncd_information.data;
-
-                        // Get NCD %
-                        let get_ncd_perc_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_ncd_percentage.url;
-                        get_ncd_perc_url = get_ncd_perc_url.replace("{{key}}", ncd_information.curNcdLevel > 5 ? 5 : ncd_information.curNcdLevel);
-                        let ncd_percentage = await common.getAPI(get_ncd_perc_url, {}, headers_i2go, req.user.psmbruid, "C", true).catch(err => {
-                            console.log("Get NCD Percentage Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-                            return "";
-                        });
-                        if (!ncd_percentage || ncd_percentage.length < 1) ncd_percentage = 0;
-                        else ncd_percentage = ncd_percentage[0].value;
-
-                        // Format Date
-                        let ncd_next_effective_date =
-                            ncd_information.nxtNcdEffDt.substring(4, 8) + "/" +
-                            ncd_information.nxtNcdEffDt.substring(2, 4) + "/" +
-                            ncd_information.nxtNcdEffDt.substring(0, 2)
-
-                        let today = new Date();
-                        today.setHours(0, 0, 0, 0);
-                        let date = new Date(ncd_next_effective_date);
-                        date.setHours(0, 0, 0, 0);
-                        let ncd_valid = today >= date ? "Y" : "N";
-
-                        validate_ncd_response = {
-                            next_effective_date: ncd_next_effective_date,
-                            ncd_percentage: ncd_percentage,
-                            ncd_validity: ncd_valid
-                        }
-                    } else validate_ncd_response = {};
-                }
-            }
-        } else validate_ncd_response = {};
     }
 
     // Find Existing Limau Vehicle
@@ -2707,11 +2615,6 @@ exports.search_vehicle = async (req, res) => {
 
         await common.getAPI(vehicle_url, {}, headers_i2go, req.user.psmbruid, "C").then(async resp => {
             let resp_formatted = await vehicle_mapping(resp.attributes);
-            if (resp_formatted.veh_nvic && !_.isEmpty(resp_formatted.veh_nvic)) {
-                if (resp_formatted.veh_nvic.indexOf("|") > -1) {
-                    resp_formatted.veh_nvic = resp_formatted.veh_nvic.split("|")[0];
-                }
-            }
             if (resp_formatted && !_.isEmpty(resp_formatted)) {
                 return returnSuccess(200, {
                     "veh_nvic": resp_formatted.veh_nvic,
@@ -2723,8 +2626,7 @@ exports.search_vehicle = async (req, res) => {
                     "veh_engine_no": resp_formatted.veh_engine_no,
                     "veh_chasis_no": resp_formatted.veh_chasis_no,
                     "veh_bdy_type": resp_formatted.veh_bdy_type,
-                    "veh_description": resp_formatted.veh_make + " " + resp_formatted.veh_model,
-                    validate_ncd_response
+                    "veh_description": resp_formatted.veh_make + " " + resp_formatted.veh_model
                 }, res);
             } else {
                 console.log("resp_formatted", resp_formatted);
@@ -2739,11 +2641,7 @@ exports.search_vehicle = async (req, res) => {
         await common.postAPI(
             process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_search.url,
             { veh_reg_no: veh_no },
-            headers_i2go, req.user.psmbruid, "C").then(async (resp) => {
-                if (resp.data.nvic.indexOf("|") > -1) {
-                    resp.data.nvic = resp.data.nvic.split("|")[0];
-                }
-
+            headers_i2go, req.user.psmbruid, "C").then((resp) => {
                 // Format Resp
                 return returnSuccess(200, {
                     "veh_nvic": resp.data.nvic,
@@ -2755,14 +2653,14 @@ exports.search_vehicle = async (req, res) => {
                     "veh_engine_no": resp.data.engineNo,
                     "veh_chasis_no": resp.data.chassisNo,
                     "veh_bdy_type": resp.data.bodyType,
-                    "veh_variant": resp.data.customVariant,
-                    validate_ncd_response
+                    "veh_variant": resp.data.customVariant
                 }, res);
             }).catch(err => {
                 console.log("Search Vehicle (ISM) Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
                 return returnError(req, 500, "UNEXPECTEDERROR", res);
             })
     }
+
 }
 
 exports.tracking = async (req, res) => {
@@ -3045,7 +2943,6 @@ exports.sum_insured = async (req, res) => {
 exports.get_pg_url = async (req, res) => {
     let order_id = req.body.order_id ? req.body.order_id : "";
     if (!order_id || _.isEmpty(order_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
-    let order_type = req.body.order_type ? req.body.order_type : "Motor";
 
     let member = await psmbrprf.findOne({
         where: {
@@ -3059,34 +2956,25 @@ exports.get_pg_url = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk//"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
     }
 
-    // Get Incomplete Order from i2go 
-    let order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
-    order_url = order_url.replace("{{incompleteOrderID}}", order_id);
-    let order = await common.getAPI(order_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
-        console.log("Get Incomplete Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-        return "";
+    // Find Incomplete Order
+    let vehicle = await psmbrveh.findOne({
+        where: {
+            psmbruid: req.user.psmbruid,
+            psmbriid: order_id
+        }, raw: true
     });
-    if (!order || _.isEmpty(order)) {
-        console.log("No Record found from i2go");
-        return returnError(req, 500, "NORECORDFOUND", res);
-    } else {
-        if (order_type == 'Recurring') {
-            let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
-            topup_url = topup_url.replace("{{incompleteOrderID}}", order_id);
-
-            await common.getAPI(topup_url, {}, headers_i2go, member.psmbruid, 'C', true).then((resp) => {
-                return returnSuccess(200, resp, res);
-            }).catch(err => {
-                console.log(
-                    "Get Topup Response Error",
-                    err && err.response
-                        ? err.response.data
-                            ? err.response.data
-                            : err.response
-                        : err
-                );
-                return returnError(req, 500, "UNEXPECTEDERROR", res);
-            });
+    if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
+    else {
+        // Get Incomplete Order from i2go 
+        let order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
+        order_url = order_url.replace("{{incompleteOrderID}}", order_id);
+        let order = await common.getAPI(order_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
+            console.log("Get Incomplete Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+            return "";
+        });
+        if (!order || _.isEmpty(order)) {
+            console.log("No Record found from i2go");
+            return returnError(req, 500, "NORECORDFOUND", res);
         } else {
             // Check if need to utilize credits
             let use_credit = false;
@@ -3130,6 +3018,7 @@ exports.get_pg_url = async (req, res) => {
                 return returnError(req, 500, "UNEXPECTEDERROR", res);
             })
         }
+
     }
 }
 
@@ -5832,18 +5721,14 @@ exports.topup = async (req, res) => {
     if (!policy_information || _.isEmpty(policy_information)) return returnError(req, 500, "NORECORDFOUND", res);
 
     // Get Pending Quotations
-    let quotations = await vehicle_common.get_upcoming_payment(headers_i2go, member.psmbrpid, policy_information.policy.number, req.user.psmbruid);
-    if (quotations.length > 0) quotations = quotations[0];
-    let quotation_id = quotations.quotationId && !_.isEmpty(quotations.quotationId) ? quotations.quotationId : "";
-
-    if (!quotation_id || _.isEmpty(quotation_id)) return returnError(req, 500, "NOQUOTATIONFOUND", res);
+    // let quotations = await 
 
     let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
-    topup_url = topup_url.replace("{{incompleteOrderID}}", quotation_id);
+    topup_url = topup_url.replace("{{incompleteOrderID}}", policy_information.order.self.id);
 
     await common.getAPI(topup_url, {}, headers_i2go, req.user.psmbruid, "C", false).then((resp) => {
-        // console.log(resp);
-        return returnSuccess(200, { order_id: quotation_id }, res);
+        console.log(resp);
+        return returnSuccess(200, resp, res);
     }).catch(err => {
         console.log("i2go Topup Error", err && err.response ? err.response.data ? err.response.data.message ? err.response.data.message : err.response.data : err.response : err);
         if (err.response.data.message == "This quotation has already been paid." || err.response.data.message == "This quotation is not eligible for Topup!") {
@@ -6046,549 +5931,6 @@ exports.request_add_vehicle = async (req, res) => {
     } finally {
         return returnSuccessMessage(req, 200, "REQUESTSENT", res);
     }
-}
-
-exports.update_quotation_min = async (req, res) => {
-    let member = await psmbrprf.findOne({
-        where: {
-            psmbruid: req.user.psmbruid
-        }, raw: true
-    });
-    if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
-
-    const headers_i2go = {
-        "Content-Type": 'application/json',
-        "Authorization": 'i2go-id ' + member.psmbrptk
-    }
-
-    let order_id = req.body.order_id ? req.body.order_id : "";
-    if (!order_id || _.isEmpty(order_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
-
-    let plan = req.body.plan ? req.body.plan : "";
-    if (!plan || _.isEmpty(plan)) return returnError(req, 500, "PLANISREQUIRED", res);
-    else if (plan != 'M' && plan != 'Y') return returnError(req, 500, "INVALIDPLAN", res);
-
-    // Variables - Address
-    let addr_line1 = req.body.addr_line1 ? req.body.addr_line1 : "";
-    let addr_line2 = req.body.addr_line2 ? req.body.addr_line2 : "";
-    let addr_state = req.body.addr_state ? req.body.addr_state : "";
-    let addr_city = req.body.addr_city ? req.body.addr_city : "";
-    let addr_country = req.body.addr_country ? req.body.addr_country : "";
-    let addr_postal_code = req.body.addr_postal_code ? req.body.addr_postal_code : "";
-
-    // Variables - Additional Perils
-    let special_perils = req.body.special_perils ? req.body.special_perils : "N";
-    let guaranteed_asset_protection = req.body.guaranteed_asset_protection ? req.body.guaranteed_asset_protection : "N";
-    let gap_coverage = req.body.gap_coverage ? req.body.gap_coverage : 0;
-    let ice_bundled_benefits = req.body.ice_bundled_benefits ? req.body.ice_bundled_benefits : "";
-    let motorist_personal_accident = req.body.motorist_personal_accident ? req.body.motorist_personal_accident : "";
-    let roadside_assistance_unlimited = req.body.roadside_assistance_unlimited ? req.body.roadside_assistance_unlimited : "";
-    let strikes_riots_and_civil_commotion = req.body.strikes_riots_and_civil_commotion ? req.body.strikes_riots_and_civil_commotion : "";
-    let windscreen = req.body.windscreen ? req.body.windscreen : "";
-    let ws_sum_insured = req.body.windscreen_sum_insured ? req.body.windscreen_sum_insured : 0;
-    let ws_claim = req.body.windscreen_claim ? req.body.windscreen_claim : 0;
-    let llp = req.body.llp ? req.body.llp : "";
-    let road_tax = req.body.road_tax ? req.body.road_tax : "N";
-    let road_tax_month = req.body.road_tax_month ? req.body.road_tax_month : "";
-
-    // Validations
-    let err_ind = false;
-    let errors = {};
-    if (guaranteed_asset_protection == "Y") {
-        if (!gap_coverage || gap_coverage <= 0) {
-            err_ind = true;
-            errors.gap_coverage = "INVALIDCOVERAGEPLAN"
-        }
-    } else if (guaranteed_asset_protection != "Y" && guaranteed_asset_protection != "N") {
-        err_ind = true;
-        errors.guaranteed_asset_protection = "INVALIDDATAVALUE";
-    }
-
-    if (special_perils != "Y" && special_perils != "N") {
-        err_ind = true;
-        errors.special_perils = "INVALIDDATAVALUE";
-    }
-    if (ice_bundled_benefits != "Y" && ice_bundled_benefits != "N") {
-        err_ind = true;
-        errors.ice_bundled_benefits = "INVALIDDATAVALUE";
-    }
-    if (motorist_personal_accident != "Y" && motorist_personal_accident != "N") {
-        err_ind = true;
-        errors.motorist_personal_accident = "INVALIDDATAVALUE";
-    }
-    if (roadside_assistance_unlimited != "Y" && roadside_assistance_unlimited != "N") {
-        err_ind = true;
-        errors.roadside_assistance_unlimited = "INVALIDDATAVALUE";
-    }
-    if (strikes_riots_and_civil_commotion != "Y" && strikes_riots_and_civil_commotion != "N") {
-        err_ind = true;
-        errors.strikes_riots_and_civil_commotion = "INVALIDDATAVALUE";
-    }
-    if (windscreen != "Y" && windscreen != "N") {
-        err_ind = true;
-        errors.windscreen = "INVALIDDATAVALUE";
-    }
-    else if (windscreen == "Y") {
-        if (!ws_sum_insured || ws_sum_insured <= 0) {
-            err_ind = true;
-            errors.ws_sum_insured = "INVALIDDATAVALUE";
-        }
-        // if (!ws_claim || ws_claim <= 0) {
-        //     err_ind = true;
-        //     errors.ws_claim = "INVALIDDATAVALUE";
-        // }
-    }
-    if (llp != "Y" && llp != "N") {
-        err_ind = true;
-        errors.llp = "INVALIDDATAVALUE";
-    }
-    if (road_tax != "Y" && road_tax != "N") {
-        err_ind = true;
-        errors.road_tax = "INVALIDDATAVALUE";
-    } else {
-        if (road_tax == 'Y') {
-            if (!road_tax_month || _.isEmpty('' + road_tax_month)) {
-                err_ind = true;
-                errors.road_tax_month = "FIELDISREQUIRED";
-            } else if ((road_tax_month != 6 || road_tax_month != '6') && (road_tax_month != 12 || road_tax_month != '12')) {
-                err_ind = true;
-                errors.road_tax_month = "INVALIDDATAVALUE";
-            }
-
-            if (!addr_line1 || _.isEmpty(addr_line1)) {
-                err_ind = true;
-                errors.addr_line1 = "FIELDISREQUIRED";
-            }
-            if (!addr_state || _.isEmpty(addr_state)) {
-                err_ind = true;
-                errors.addr_state = "FIELDISREQUIRED";
-            }
-            if (!addr_city || _.isEmpty(addr_city)) {
-                err_ind = true;
-                errors.addr_city = "FIELDISREQUIRED";
-            }
-            if (!addr_country || _.isEmpty(addr_country)) {
-                err_ind = true;
-                errors.addr_country = "FIELDISREQUIRED";
-            }
-            if (!addr_postal_code || _.isEmpty(addr_postal_code)) {
-                err_ind = true;
-                errors.addr_postal_code = "FIELDISREQUIRED";
-            }
-        }
-    }
-
-    if (err_ind) return returnError(req, 400, errors, res);
-
-    let vehicle = await psmbrveh.findOne({
-        where: {
-            psmbriid: order_id
-        }, raw: true
-    });
-    if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
-
-    // Get Quotation
-    let quotation_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
-    quotation_path = quotation_path.replace("{{incompleteOrderID}}", vehicle.psmbriid);
-
-    let quotation = await common.getAPI(quotation_path, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
-        console.log("Get Vehicle Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-        return "";
-    });
-    if (!quotation || _.isEmpty(quotation)) return returnError(req, 500, "NORECORDFOUND", res);
-
-    // Get Vehicle
-    let i2go_vehicle = quotation.items[0];
-
-    // Format Patch Vehicle Path
-    let patch_vehicle_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_vehicle_upd.url;
-    patch_vehicle_path = patch_vehicle_path.replace("{{vehicle}}", vehicle.psmbrvid);
-
-    // Update Additional Perils
-    for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-        let obj = i2go_vehicle.attributes[i];
-
-        if (obj.key == "special_perils") {
-            obj.value = special_perils == "Y" ? true : false
-            obj.value_display = special_perils == "Y" ? "Yes" : "No"
-        } else if (obj.key == "guaranteed_asset_protection") {
-            obj.value = guaranteed_asset_protection == "Y" ? true : false;
-            obj.value_display = guaranteed_asset_protection == "Y" ? "Yes" : "No"
-        } else if (obj.key == "gap_coverage") {
-            obj.value = guaranteed_asset_protection == "Y" ? gap_coverage : 0;
-            obj.value_display = guaranteed_asset_protection == "Y" ? gap_coverage : 0;
-        } else if (obj.key == "ice_bundled_benefits") {
-            obj.value = ice_bundled_benefits == "Y" ? true : false
-            obj.value_display = ice_bundled_benefits == "Y" ? "Yes" : "No";
-        } else if (obj.key == "motorist_personal_accident") {
-            obj.value = motorist_personal_accident == "Y" ? true : false
-            obj.value_display = motorist_personal_accident == "Y" ? "Yes" : "No"
-        } else if (obj.key == "roadside_assistance_unlimited") {
-            obj.value = roadside_assistance_unlimited == "Y" ? true : false
-            obj.value_display = roadside_assistance_unlimited == "Y" ? "Yes" : "No"
-        } else if (obj.key == "strikes_riots_and_civil_commotion") {
-            obj.value = strikes_riots_and_civil_commotion == "Y" ? true : false
-            obj.value_display = strikes_riots_and_civil_commotion == "Y" ? "Yes" : "No"
-        } else if (obj.key == "llp") {
-            obj.value = llp == "Y" ? true : false
-            obj.value_display = llp == "Y" ? "Yes" : "No"
-        } else if (obj.key == "windscreen") {
-            obj.value = windscreen == "Y" ? true : false
-            obj.value_display = windscreen == "Y" ? "Yes" : "No"
-        } else if (obj.key == "windscreen_sum_insured") {
-            obj.value = windscreen == "Y" ? ws_sum_insured : 0
-            obj.value_display = windscreen == "Y" ? ws_sum_insured : 0
-        } else if (obj.key == "windscreen_claim") {
-            obj.value = windscreen == "Y" ? ws_claim : 0
-            obj.value_display = windscreen == "Y" ? ws_claim : 0
-        } else if (obj.key == "road_tax_one_year") {
-            if (road_tax == "Y" && (road_tax_month == 12 || road_tax_month == '12')) {
-                obj.value = true;
-                obj.value_display = "Yes"
-            } else {
-                obj.value = false;
-                obj.value_display = 'No'
-            }
-        } else if (obj.key == "road_tax_six_months") {
-            if (road_tax == "Y" && (road_tax_month == 6 || road_tax_month == '6')) {
-                obj.value = true;
-                obj.value_display = "Yes"
-            } else {
-                obj.value = false;
-                obj.value_display = 'No'
-            }
-        }
-    }
-
-    // Check Key
-    let gap_exist = await getVehicle_field(i2go_vehicle.attributes, "guaranteed_asset_protection", true);
-    let coverage_exist = await getVehicle_field(i2go_vehicle.attributes, "gap_coverage", true);
-    if (guaranteed_asset_protection == 'Y') {
-        if (gap_exist != "") {
-            // Update it 
-            let gap_found = false;
-            let coverage_found = false;
-            for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                let obj = i2go_vehicle.attributes[i];
-                if (obj.key == 'guaranteed_asset_protection') {
-                    obj.value = true;
-                    obj.value_display = "Y"
-                    gap_found = true;
-                }
-                if (coverage_exist != "" && obj.key == 'gap_coverage') {
-                    obj.value = gap_coverage;
-                    obj.value_display = gap_coverage;
-                    coverage_found = true;
-                }
-                if (gap_found && coverage_found) break;
-            }
-            if (gap_found && !coverage_found) {
-                i2go_vehicle.attributes.push({
-                    "key": "gap_coverage",
-                    "key_display": "Gap Coverage",
-                    "value": gap_coverage,
-                    "value_display": gap_coverage
-                })
-            }
-        } else {
-            i2go_vehicle.attributes.push({
-                "key": "guaranteed_asset_protection",
-                "key_display": "Guaranteed Asset Protection (GAP)",
-                "value": true,
-                "value_display": "Yes"
-            });
-            i2go_vehicle.attributes.push({
-                "key": "gap_coverage",
-                "key_display": "Gap Coverage",
-                "value": gap_coverage,
-                "value_display": gap_coverage
-            });
-        }
-    } else {
-        if (gap_exist != "") {
-            let gap_found = false;
-            for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                let obj = i2go_vehicle.attributes[i];
-                if (obj.key == "guaranteed_asset_protection") {
-                    gap_found = true;
-                    obj.value = false;
-                    obj.value_display = "No";
-                }
-                if (gap_found) break;
-            }
-        } else {
-            i2go_vehicle.attributes.push({
-                "key": "guaranteed_asset_protection",
-                "key_display": "Guaranteed Asset Protection (GAP)",
-                "value": false,
-                "value_display": "No"
-            });
-        }
-        if (coverage_exist != "") {
-            let coverage_found = false;
-            for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                let obj = i2go_vehicle.attributes[i];
-                if (obj.key == "gap_coverage") {
-                    coverage_found = true;
-                    obj.value = 0;
-                    obj.value_display = 0;
-                }
-                if (coverage_found) break;
-            }
-        } else {
-            i2go_vehicle.attributes.push({
-                "key": "gap_coverage",
-                "key_display": "Gap Coverage",
-                "value": 0,
-                "value_display": 0
-            });
-        }
-    }
-
-    let smrt_exist = await getVehicle_field(i2go_vehicle.attributes, "road_tax_six_months", true);
-    let oyrt_exist = await getVehicle_field(i2go_vehicle.attributes, "road_tax_one_year", true);
-    if (road_tax == "Y") {
-        if (road_tax_month == 6 || road_tax_month == '6') {
-            if (smrt_exist == "" && oyrt_exist == "") {
-                i2go_vehicle.attributes.push({
-                    "key": "road_tax_one_year",
-                    "key_display": "Road Tax (1 year)",
-                    "value": false,
-                    "value_display": "No"
-                });
-
-                i2go_vehicle.attributes.push({
-                    "key": "road_tax_six_months",
-                    "key_display": "Road Tax (6 months)",
-                    "value": true,
-                    "value_display": "Yes"
-                });
-            } else {
-                if (smrt_exist != "") {
-                    // Update Six Month Road Tax
-                    let smrt_found = false;
-                    for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                        let obj = i2go_vehicle.attributes[i];
-                        if (obj.key == "road_tax_six_months") {
-                            obj.value = true;
-                            obj.value_display = "Yes"
-                            smrt_found = true;
-                        }
-                        if (smrt_found) break;
-                    }
-                } else {
-                    i2go_vehicle.attributes.push({
-                        "key": "road_tax_six_months",
-                        "key_display": "Road Tax (6 months)",
-                        "value": true,
-                        "value_display": "Yes"
-                    });
-                }
-
-                if (oyrt_exist != "") {
-                    // Update Six Month Road Tax
-                    let oyrt_found = false;
-                    for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                        let obj = i2go_vehicle.attributes[i];
-                        if (obj.key == "road_tax_one_year") {
-                            obj.value = false;
-                            obj.value_display = "No"
-                            oyrt_found = true;
-                        }
-                        if (oyrt_found) break;
-                    }
-                } else {
-                    i2go_vehicle.attributes.push({
-                        "key": "road_tax_one_year",
-                        "key_display": "Road Tax (1 year)",
-                        "value": false,
-                        "value_display": "No"
-                    });
-                }
-            }
-        } else {
-            if (smrt_exist == "" && oyrt_exist == "") {
-                i2go_vehicle.attributes.push({
-                    "key": "road_tax_one_year",
-                    "key_display": "Road Tax (1 year)",
-                    "value": true,
-                    "value_display": "Yes"
-                });
-
-                i2go_vehicle.attributes.push({
-                    "key": "road_tax_six_months",
-                    "key_display": "Road Tax (6 months)",
-                    "value": false,
-                    "value_display": "No"
-                });
-            } else {
-                if (oyrt_exist != "") {
-                    // Update Six Month Road Tax
-                    let oyrt_found = false;
-                    for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                        let obj = i2go_vehicle.attributes[i];
-                        if (obj.key == "road_tax_one_year") {
-                            obj.value = true;
-                            obj.value_display = "Yes"
-                            oyrt_found = true;
-                        }
-                        if (oyrt_found) break;
-                    }
-                } else {
-                    i2go_vehicle.attributes.push({
-                        "key": "road_tax_one_year",
-                        "key_display": "Road Tax (1 year)",
-                        "value": true,
-                        "value_display": "Yes"
-                    });
-                }
-
-                if (smrt_exist != "") {
-                    // Update Six Month Road Tax
-                    let smrt_found = false;
-                    for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                        let obj = i2go_vehicle.attributes[i];
-                        if (obj.key == "road_tax_six_months") {
-                            obj.value = false;
-                            obj.value_display = "No"
-                            smrt_found = true;
-                        }
-                        if (smrt_found) break;
-                    }
-                } else {
-                    i2go_vehicle.attributes.push({
-                        "key": "road_tax_six_months",
-                        "key_display": "Road Tax (6 months)",
-                        "value": false,
-                        "value_display": "No"
-                    });
-                }
-            }
-        }
-    } else {
-        if (oyrt_exist == "") {
-            i2go_vehicle.attributes.push({
-                "key": "road_tax_one_year",
-                "key_display": "Road Tax (1 year)",
-                "value": false,
-                "value_display": "No"
-            });
-        } else {
-            let oyrt_found = false;
-            for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                let obj = i2go_vehicle.attributes[i];
-                if (obj.key == "road_tax_one_year") {
-                    obj.value = false;
-                    obj.value_display = "No"
-                    oyrt_found = true;
-                }
-                if (oyrt_found) break;
-            }
-        }
-
-        if (smrt_exist == "") {
-            i2go_vehicle.attributes.push({
-                "key": "road_tax_six_months",
-                "key_display": "Road Tax (6 months)",
-                "value": false,
-                "value_display": "No"
-            });
-        } else {
-            let smrt_found = false;
-            for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-                let obj = i2go_vehicle.attributes[i];
-                if (obj.key == "road_tax_six_months") {
-                    obj.value = false;
-                    obj.value_display = "No"
-                    smrt_found = true;
-                }
-                if (smrt_found) break;
-            }
-        }
-    }
-
-    let addr_exist = await getVehicle_field(i2go_vehicle.attributes, "road_tax_address", true);
-    let formatted_address = "";
-    if (addr_line2 && !_.isEmpty(addr_line2))
-        formatted_address =
-            addr_line1 + " " + addr_line2 + " " + addr_state + " " + addr_city + " " + addr_country + " " + addr_postal_code;
-    else formatted_address = addr_line1 + " " + addr_state + " " + addr_city + " " + addr_country + " " + addr_postal_code;
-
-    if (addr_exist == "") {
-        i2go_vehicle.attributes.push({
-            "key": "road_tax_address",
-            "key_display": "Road Tax Address",
-            "value": {
-                line1: addr_line1,
-                line2: addr_line2,
-                state: addr_state,
-                city: addr_city,
-                country: addr_country,
-                postal_code: addr_postal_code
-            },
-            "value_display": formatted_address
-        });
-    } else {
-        let address_found = false;
-        for (var i = 0; i < i2go_vehicle.attributes.length; i++) {
-            let obj = i2go_vehicle.attributes[i];
-            if (obj.key == "road_tax_address") {
-                obj.value = {
-                    line1: addr_line1,
-                    line2: addr_line2,
-                    state: addr_state,
-                    city: addr_city,
-                    country: addr_country,
-                    postal_code: addr_postal_code
-                };
-                obj.value_display = formatted_address
-                address_found = true;
-            }
-            if (address_found) break;
-        }
-    }
-
-    // Trigger Patch Vehicle
-    await common.postAPI(patch_vehicle_path, { attributes: i2go_vehicle.attributes }, headers_i2go, req.user.psmbruid, "C", "A").catch(err => {
-        console.log("Patch Vehicle Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-        return returnError(req, 500, "UNEXPECTEDERROR", res);
-    })
-
-    // Check Payment Scheme
-    if (plan == "Y") plan = "Yearly";
-    else if (plan == "M") plan = "Monthly";
-
-    if (quotation.paymentScheme != plan) {
-        // Patch Order
-        let patch_order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_patch.url;
-        patch_order_url = patch_order_url.replace("{{incompleteOrderID}}", order_id);
-
-        let patch_order = await common.postAPI(patch_order_url,
-            { paymentScheme: plan, recurrenceScheme: plan },
-            headers_i2go, req.user.psmbruid, "C", "A").catch(err => {
-                console.log("Patch Incomplete Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-                return false;
-            });
-        if (!patch_order) return returnError(req, 500, "UNEXPECTEDERROR", res);
-    }
-
-    // Trigger Rate Quotation
-    let rate_quotation_path = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_incomplete_rate.url;
-    rate_quotation_path = rate_quotation_path.replace("{{incompleteOrderID}}", order_id);
-
-    await common.postAPI(rate_quotation_path, {
-        "checkBusinessRules": false,
-        "createNewVersion": false,
-        "endorsementNote": false,
-        "isMta": false,
-        "saveToDb": true,
-        "step": 0
-    }, headers_i2go, "C", req.user.psmbruid, "U").then(() => {
-        return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
-    }).catch(err => {
-        console.log("Patch Vehicle Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-        return returnError(req, 500, "UNEXPECTEDERROR", res);
-    });
 }
 
 // Local Functions

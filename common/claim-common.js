@@ -64,28 +64,13 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
       return resolve({ data: [], hotline: hotline_number });
     else {
       let finalResult = [];
-
-      //Get claim description list
-      let claim_desc_array = [];
-      let claim_type_desc = "";
-      let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
-      ddl_url = ddl_url.replace("{{key}}", "");
-      let ddl = await common.getAPI(ddl_url, {}, headers_i2go, member_id, "C").catch(err => {
-        console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-        return { ddl: [] };
-      });
-
-      if (ddl && ddl.length > 0) {
-        claim_desc_array = ddl;
-      }
-
       for (var i = 0; i < claimInfo.length; i++) {
         let claimObj = claimInfo[i];
         let claimHistoryArr = claimObj.extraData.statusHistory || [];
         let completeArr = [];
         if (claimHistoryArr.length > 0) {
-          for (var z = 0; z < claimHistoryArr.length; z++) {
-            let claimArrObj = claimHistoryArr[z];
+          for (var i = 0; i < claimHistoryArr.length; i++) {
+            let claimArrObj = claimHistoryArr[i];
 
             if (claimArrObj.status == "Incoming") {
               completeArr.push({
@@ -154,10 +139,17 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
           });
         }
 
-        //Retrieve specific Claim Type Description
-        let claimType = claimObj.extraData.claimType;
-        let filteredClaimTypeArray = claim_desc_array.filter((item) => item.key == claimType);
-        claim_type_desc = filteredClaimTypeArray.length > 0 ? filteredClaimTypeArray[0].value : "";
+        let claim_type_desc = "";
+        let ddl_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_claim_type.url;
+        ddl_url = ddl_url.replace("{{key}}", claimObj.extraData.claimType);
+        let ddl = await common.getAPI(ddl_url, {}, headers_i2go, member_id, "C").catch(err => {
+          console.log("Get Claim Type DDL Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+          return { ddl: [] };
+        });
+
+        if (ddl && ddl.length == 1) {
+          claim_type_desc = ddl[0].value;
+        }
 
         finalResult.push({
           claimNumber: claimObj.number,
@@ -168,20 +160,6 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
           claimStatusHistory: completeArr,
         })
       }
-
-      //Get latest records
-      finalResult = finalResult.reduce((latestClaim, currentClaim) => {
-        let currentClaimNumber = currentClaim?.claimNumber || "0";
-        if (currentClaimNumber != "") {
-          currentClaimNumber = currentClaimNumber.split("-")[1];
-        }
-        let latestClaimNumber = latestClaim?.claimNumber || "0";
-        if (latestClaimNumber != "") {
-          latestClaimNumber = latestClaimNumber.split("-")[1];
-        }
-
-        return parseInt(currentClaimNumber) > parseInt(latestClaimNumber) ? currentClaim : latestClaim;
-      });
 
       return resolve({ data: finalResult, hotline: hotline_number });
     }

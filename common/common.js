@@ -2968,10 +2968,6 @@ async function formatPushRecvContent(receiver, template, incoming, payload) {
           payload = JSON.parse(payload);
         }
 
-        if(_.isEmpty(payload)){
-          payload = {};
-        }
-
         for (var j = 0; j < template.pskeybdy.body.length; j++) {
           let obj = template.pskeybdy.body[j];
           let keys = Object.keys(obj);

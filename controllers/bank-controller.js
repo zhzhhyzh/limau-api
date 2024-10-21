@@ -2,8 +2,6 @@
 const db = require("../models");
 const _ = require("lodash");
 const { v4: uuidv4 } = require('uuid');
-const fs = require("fs");
-const FormData = require('form-data');
 
 // Table File
 const psmbrprf = db.psmbrprf;
@@ -18,7 +16,6 @@ const common = require('../common/common');
 const general = require("../common/general");
 const connection = require("../common/db");
 const vehicle_common = require("../common/vehicle-common");
-const file_common = require("../common/file-common");
 
 // Input Validation
 
@@ -57,13 +54,10 @@ exports.list_accounts = async (req, res) => {
         let bank = banks[i];
         newRows.push({
             account_id: bank.self.id,
-            bank_id: bank.self.id,
             bank_name: bank.bankName,
             bank_account: bank.accountNumber,
             holder_name: bank.holder_name,
-            isDefault: bank.isDefault,
-            bank_statement: 'N',
-            upload_statement: "N"
+            isDefault: bank.isDefault
         });
     }
     return returnSuccess(200, { data: newRows }, res);
@@ -77,7 +71,7 @@ exports.create_account = async (req, res) => {
     });
     if (!member) return returnError(req, 500, "UNEXPECTEDERROR", res);
 
-    let headers_i2go = {
+    const headers_i2go = {
         "Content-Type": 'application/json',
         "Authorization": 'i2go-id ' + member.psmbrptk
     }
@@ -88,9 +82,6 @@ exports.create_account = async (req, res) => {
     let holder_name = req.body.holder_name ? req.body.holder_name : "";
     let account_number = req.body.account_number ? req.body.account_number : "";
     let is_default = req.body.is_default ? req.body.is_default : "N";
-    let bank_statement = req.body.bank_statement ? req.body.bank_statement : "";
-    let file_obj = "";
-    let file_path = "";
 
     let errors = {};
     let err_ind = false;
@@ -121,27 +112,6 @@ exports.create_account = async (req, res) => {
             errors.is_default = "INVALIDDATAVALUE"
         }
     }
-
-    if (!bank_statement || _.isEmpty(bank_statement)) {
-        err_ind = true;
-        errors.bank_statement = "FIELDISREQUIRED"
-    } else {
-        // Check Existence
-        file_obj = await file_common.getFileObject(bank_statement);
-        if (!file_obj) {
-            err_ind = true;
-            errors.bank_statement = "DOCUMENTNOTFOUND"
-        } else {
-            let file_exists = await file_common.checkFileExistLocal(file_obj);
-            if (!file_exists) {
-                err_ind = true;
-                errors.bank_statement = "DOCUMENTNOTFOUND"
-                console.log("File not in Local Storage");
-            } else file_path = file_exists;
-
-        }
-    }
-
     if (err_ind) return returnError(req, 400, errors, res);
 
     // Get Policy Holder
@@ -168,40 +138,7 @@ exports.create_account = async (req, res) => {
         return "";
     });
     if (!created || _.isEmpty(created)) return returnError(req, 500, "UNEXPECTEDERROR", res);
-    else {
-        const formData = new FormData();
-        headers_i2go['Content-Type'] = 'multipart/form-data';
-
-        // Upload Bank Statement to Policy
-        let filename = "Bank Statement-" + account_number + file_obj.psdocext;
-        let filetitle = "Bank Statement-" + account_number;
-        formData.append('attachedTo', policy_information.policy.holder.href);
-        formData.append('name', filename);
-        formData.append('title', filetitle);
-        formData.append('privateAttachment', fs.createReadStream(file_path), { filename: bank_statement });
-
-        let create_attachment_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_attachment_add.url;
-        let created_bank_account = "";
-        await common
-            .postAPI(create_attachment_url, formData, headers_i2go, req.user.psmbruid, "C")
-            .then(async (resp) => {
-                created_bank_account = resp.self.id;
-                fs.unlinkSync(file_path);
-            })
-            .catch((err) => {
-                console.log(
-                    "Add Attachment Error",
-                    //err
-                    err && err.response
-                        ? err.response.data
-                            ? err.response.data
-                            : err.response
-                        : err
-                );
-                error = true;
-            });
-        return returnSuccess(200, { bank_id: created_bank_account, bank_statement: 'N', upload_statement: "N" }, res);
-    }
+    else return returnSuccessMessage(req, 200, "RECORDCREATED", res);
 }
 
 exports.update_account = async (req, res) => {

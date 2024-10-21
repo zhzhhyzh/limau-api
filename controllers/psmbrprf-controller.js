@@ -67,8 +67,6 @@ exports.list = async (req, res) => {
         { psmbruid: { [Op.like]: "%" + req.query.search + "%" } },
         { psmbrnme: { [Op.eq]: req.query.search } },
         { psmbrnme: { [Op.like]: "%" + req.query.search + "%" } },
-        { psmbreml: { [Op.eq]: req.query.search } },
-        { psmbreml: { [Op.like]: "%" + req.query.search + "%" } },
       ],
     };
   }
@@ -1022,9 +1020,6 @@ exports.home = async (req, res) => {
 
   // Renew I2Go Token
   await token_common.check_token_validity(member.psmbruid, "I")
-
-  // Renew Damoov Token
-  await token_common.check_token_validity(member.psmbruid, "D")
 
   return returnSuccess(200, data, res);
 };

@@ -76,7 +76,7 @@ exports.list = async (req, res) => {
   const { count, rows } = await psemldtl.findAndCountAll({
     limit: parseInt(limit),
     offset: from,
-    order: [["psemladr", "ASC"]],
+    order: [["createdAt", "DESC"]],
     where: option,
     raw: true,
     attributes: [
@@ -456,8 +456,6 @@ exports.generateReport = async (req, res) => {
   let mm_end = "";
   let yy_end = "";
   if (type === "R") {
-    if(!req.body.from) start_date = new Date(rows[0].psemlstd)
-    if(!req.body.to) end_date = new Date()
     dd_start = start_date.getDate();
     mm_start = start_date.getMonth() + 1;
     yy_start = start_date.getFullYear().toString().substring(-2);

@@ -83,10 +83,10 @@ exports.dataMartMaintenance = async (req, res) => {
                                     //Generate Transaction
                                     await generateTransaction(req, t).then(async () => {
                                         await t.commit();
-                                        // await generatePolicyRelationFile(req.body.policy.id).catch(async (error) => {
-                                        //     console.log("Policy relation creation or update error:", error);
-                                        //     await dmcommon.writeDMLog("", "/datamart/dataMartMaintenance", req.user.psusrunm, error.errCode, error.err, error.inbody);
-                                        // });
+                                        await generatePolicyRelationFile(req.body.policy.id).catch(async (error) => {
+                                            console.log("Policy relation creation or update error:", error);
+                                            await dmcommon.writeDMLog("", "/datamart/dataMartMaintenance", req.user.psusrunm, error.errCode, error.err, error.inbody);
+                                        });
                                         return returnSuccessMessage(req, 200, "RECORDUPDATED", res);
                                     }).catch(async (error) => {
                                         await t.rollback();

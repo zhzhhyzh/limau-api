@@ -710,6 +710,7 @@ exports.transHistory = async (req, res) => {
   let trx_code = req.query.trx_code ? req.query.trx_code : "";
   let product = req.query.product ? req.query.product : "";
 
+
   // Get Transactions
   let option = {};
   option.psrwaccn = req.query.psrwaccn;
@@ -890,75 +891,28 @@ exports.create = async (req, res) => {
 
   let rewards_account = await psrwdacn.findOne({
     where: {
-      psrwaccn: req.body.psrwaccn,
-    },
-    raw: true,
+      psrwaccn: req.body.psrwaccn
+    }, raw: true
   });
   if (!rewards_account) return returnError(req, 500, "ACCOUNTNOTFOUND", res);
 
   let rewards_member = await psrwdmbr.findOne({
     where: {
-      psrwmuid: rewards_account.psrwmuid,
-    },
-    raw: true,
-  });
-  await rewardsCommon
-    .credit_transaction(
-      rewards_member.psrwluid,
-      rewards_account.psrwaccn,
-      req.body.pstrxtcd,
-      req.body.pstrxamt,
-      req.body.crtuser,
-      req.body.pstrxref,
-      "",
-      "",
-      rewards_account.psrwpoid
-    )
-    .then(() => {
+      psrwmuid: rewards_account.psrwmuid
+    }, raw: true
+  })
+  await rewardsCommon.credit_transaction(
+    rewards_member.psrwluid,
+    rewards_account.psrwaccn,
+    req.body.pstrxtcd,
+    req.body.pstrxamt,
+    req.body.crtuser,
+    req.body.pstrxref, "", "", rewards_account.psrwpoid).then(() => {
       return returnSuccessMessage(req, 200, "RECORDCREATED", res);
-    })
-    .catch((err) => {
+    }).catch(err => {
       console.log(err);
       return returnError(req, 500, "UNEXPECTEDERROR", res);
-    });
-};
-exports.reject = async (req, res) => {
-  const { errors, isValid } = validatePsrwdtrxInput(req.body, "A");
-  if (!isValid) return returnError(req, 400, errors, res);
-  req.body.crtuser = req.user.psusrunm;
-  req.body.mntuser = req.user.psusrunm;
-  // todo
-  let rewards_account = await psrwdacn.findOne({
-    where: {
-      psrwaccn: req.body.psrwaccn,
-    },
-    raw: true,
-  });
-  if (!rewards_account) return returnError(req, 500, "ACCOUNTNOTFOUND", res);
-
-  let rewards_member = await psrwdmbr.findOne({
-    where: {
-      psrwmuid: rewards_account.psrwmuid,
-    },
-    raw: true,
-  });
-  await psrwdtrx
-    .create({
-      psrwmuid: rewards_member.psrwluid,
-      psrwaccn: rewards_account.psrwaccn,
-      pstrxtcd: req.body.pstrxtcd,
-      pstrxamt: req.body.pstrxamt,
-      pstrxsts: "R",
-      psrwpoid: rewards_account.psrwpoid,
-      pstrxref: req.body.pstrxref,
     })
-    .then(() => {
-      return returnSuccessMessage(req, 200, "RECORDCREATED", res);
-    })
-    .catch((err) => {
-      console.log(err);
-      return returnError(req, 500, "UNEXPECTEDERROR", res);
-    });
 };
 
 async function calculateBalance(memberId) {
