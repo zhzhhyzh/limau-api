@@ -2262,6 +2262,7 @@ exports.list_history_recipients = async (req, res) => {
             if (historyObj.psnotrcv !== "") {
                 let recipitnesStr = historyObj.psnotrcv;
                 let recipientsArr = recipitnesStr.split(",");
+                recipientsArr = recipitnesStr.split(";");
                 for (var z = 0; z < recipientsArr.length; z++) {
                     let obj = recipientsArr[z];
                     idCounter++;
@@ -2293,6 +2294,7 @@ exports.list_scheduled_recipients = async (req, res) => {
             if (notsch.psnotrcv !== "") {
                 let recipitnesStr = notsch.psnotrcv;
                 let recipientsArr = recipitnesStr.split(",");
+                recipientsArr = recipitnesStr.split(";");
                 let returnResult = [];
                 for (var i = 0; i < recipientsArr.length; i++) {
                     let obj = recipientsArr[i];
