@@ -3045,6 +3045,7 @@ exports.sum_insured = async (req, res) => {
 exports.get_pg_url = async (req, res) => {
     let order_id = req.body.order_id ? req.body.order_id : "";
     if (!order_id || _.isEmpty(order_id)) return returnError(req, 500, "RECORDIDISREQUIRED", res);
+    let order_type = req.body.order_type ? req.body.order_type : "Motor";
 
     let member = await psmbrprf.findOne({
         where: {
@@ -3058,25 +3059,34 @@ exports.get_pg_url = async (req, res) => {
         "Authorization": 'i2go-id ' + member.psmbrptk//"i2go a6533a119fe3a4a5ebefcb1716e306565557f764"
     }
 
-    // Find Incomplete Order
-    let vehicle = await psmbrveh.findOne({
-        where: {
-            psmbruid: req.user.psmbruid,
-            psmbriid: order_id
-        }, raw: true
+    // Get Incomplete Order from i2go 
+    let order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
+    order_url = order_url.replace("{{incompleteOrderID}}", order_id);
+    let order = await common.getAPI(order_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
+        console.log("Get Incomplete Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
+        return "";
     });
-    if (!vehicle) return returnError(req, 500, "NORECORDFOUND", res);
-    else {
-        // Get Incomplete Order from i2go 
-        let order_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_quotation_detail.url;
-        order_url = order_url.replace("{{incompleteOrderID}}", order_id);
-        let order = await common.getAPI(order_url, {}, headers_i2go, req.user.psmbruid, "C").catch(err => {
-            console.log("Get Incomplete Order Error", err && err.response ? err.response.data ? err.response.data : err.response : err);
-            return "";
-        });
-        if (!order || _.isEmpty(order)) {
-            console.log("No Record found from i2go");
-            return returnError(req, 500, "NORECORDFOUND", res);
+    if (!order || _.isEmpty(order)) {
+        console.log("No Record found from i2go");
+        return returnError(req, 500, "NORECORDFOUND", res);
+    } else {
+        if (order_type == 'Recurring') {
+            let topup_url = process.env.I2GO_BASE_URL + "" + i2goConfig.i2go_topup.url;
+            topup_url = topup_url.replace("{{incompleteOrderID}}", order_id);
+
+            await common.getAPI(topup_url, {}, headers_i2go, member.psmbruid, 'C', true).then((resp) => {
+                return returnSuccess(200, resp, res);
+            }).catch(err => {
+                console.log(
+                    "Get Topup Response Error",
+                    err && err.response
+                        ? err.response.data
+                            ? err.response.data
+                            : err.response
+                        : err
+                );
+                return returnError(req, 500, "UNEXPECTEDERROR", res);
+            });
         } else {
             // Check if need to utilize credits
             let use_credit = false;
@@ -3120,7 +3130,6 @@ exports.get_pg_url = async (req, res) => {
                 return returnError(req, 500, "UNEXPECTEDERROR", res);
             })
         }
-
     }
 }
 
@@ -5834,7 +5843,7 @@ exports.topup = async (req, res) => {
 
     await common.getAPI(topup_url, {}, headers_i2go, req.user.psmbruid, "C", false).then((resp) => {
         // console.log(resp);
-        return returnSuccess(200, {order_id: quotation_id}, res);
+        return returnSuccess(200, { order_id: quotation_id }, res);
     }).catch(err => {
         console.log("i2go Topup Error", err && err.response ? err.response.data ? err.response.data.message ? err.response.data.message : err.response.data : err.response : err);
         if (err.response.data.message == "This quotation has already been paid." || err.response.data.message == "This quotation is not eligible for Topup!") {
