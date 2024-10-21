@@ -2260,8 +2260,8 @@ exports.list_history_recipients = async (req, res) => {
         for (var i = 0; i < histories.length; i++) {
             let historyObj = histories[i];
             if (historyObj.psnotrcv !== "") {
-                let recipitnesStr = historyObj.psnotrcv;
-                let recipientsArr = recipitnesStr.split(",");
+                let recipientsStr = historyObj.psnotrcv;
+                let recipientsArr = recipientsStr.split(";");
                 for (var z = 0; z < recipientsArr.length; z++) {
                     let obj = recipientsArr[z];
                     idCounter++;
@@ -2288,12 +2288,34 @@ exports.list_scheduled_recipients = async (req, res) => {
             id: req.query.id,
         },
         raw: true,
-    }).then((notsch) => {
+    }).then(async (notsch) => {
         if (notsch) {
-            if (notsch.psnotrcv !== "") {
-                let recipitnesStr = notsch.psnotrcv;
-                let recipientsArr = recipitnesStr.split(",");
-                let returnResult = [];
+            let recipientsStr = "";
+            let recipientsArr = [];
+            let returnResult = [];
+            if (notsch.psnotcde == "WTH001") {
+                //Get recipients
+                let member = await psmbrprf.findAll({
+                    where: {
+                        [Op.or]: [
+                            { psmbrlkl: { [Op.ne]: '' } },
+                            { psmbrltn: { [Op.ne]: '' } },
+                        ]
+                    }, raw: true
+                });
+
+                if (member) {
+                    for (var i = 0; i < member.length; i++) {
+                        let memberObj = member[i];
+                        recipientsArr.push(memberObj.psmbreml);
+                    }
+                }
+            } else if (notsch.psnotrcv !== "") {
+                recipientsStr = notsch.psnotrcv;
+                recipientsArr = recipientsStr.split(";");
+            }
+
+            if (recipientsArr.length > 0) {
                 for (var i = 0; i < recipientsArr.length; i++) {
                     let obj = recipientsArr[i];
                     returnResult.push({

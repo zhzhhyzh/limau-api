@@ -63,11 +63,11 @@ module.exports = (sequelize, Sequelize) => {
             // Notification Completed Date
         },
         psnotrcv: {
-            type: Sequelize.STRING(255)
+            type: Sequelize.TEXT
             // Receipient - To
         },
         psnotrcc:{
-            type: Sequelize.STRING(255)
+            type: Sequelize.TEXT
             // Receipient - CC
         },
         psnotlng: {
