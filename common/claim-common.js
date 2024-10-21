@@ -170,7 +170,7 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
       }
 
       //Get latest records
-      finalResult = finalResult.reduce((latestClaim, currentClaim) => {
+      finalResult = [finalResult.reduce((latestClaim, currentClaim) => {
         let currentClaimNumber = currentClaim?.claimNumber || "0";
         if (currentClaimNumber != "") {
           currentClaimNumber = currentClaimNumber.split("-")[1];
@@ -181,7 +181,7 @@ function checkClaim(member_id, policyVersionId, headers_i2go) {
         }
 
         return parseInt(currentClaimNumber) > parseInt(latestClaimNumber) ? currentClaim : latestClaim;
-      });
+      })];
 
       return resolve({ data: finalResult, hotline: hotline_number });
     }
