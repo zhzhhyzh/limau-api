@@ -283,16 +283,14 @@ const psentrs5 = "Entitlement Reserve Field 5";
 const psentpgm = "Entitlement Program Code";
 //pstrnscd
 const pstrnscd = "Transaction Code";
-const pstrndsc = "Description";
-const pstrnlds = "Local Description";
-const pstrnaf1 = "Transaction Affect Code";
+const pstrndsc = "Transaction Description";
+const pstrnlds = "Transaction Local Description";
+const pstrnaft = "Transaction Affect Code";
 const pstrnaf2 = "Transaction Affect Code 2";
 const pstrnaf3 = "Transaction Affect Code 3";
-const pstrndrc = "Debit / Credit";
+const pstrndrc = "Transaction Debit or Credit Code";
 const pstrnrec = "Transaction Related Code";
 const pstrnarb = "Excluded From Statement";
-const pstrnect = "Error Correction TC";
-const pstrntyp = "Transaction Type";
 //psvchpar
 // const psvchcde = "Voucher Code"
 const psvchdsc = "Voucher Description";
@@ -557,8 +555,8 @@ const psactape = "Push Notification(Action) Active Period End";
 const psatyaps = "Push Notification(Activity) Active Period Start";
 const psatyape = "Push Notification(Activity) Active Period End";
 //pstrnsrm
-const pssrmdsc = "Description";
-const pssrmlds = "Local Description";
+const pssrmdsc = "Statement Remarks Description";
+const pssrmlds = "Statement Remarks Local Description";
 const pssrmnot = "Notification Template Code";
 
 module.exports = {
@@ -851,17 +849,15 @@ module.exports = {
   psentrs5,
   psentpgm,
   //pstrnscd
-  pstrnaf1,
- pstrnscd,
- pstrndsc,
- pstrnlds,
- pstrnaf2,
- pstrnaf3,
- pstrndrc,
- pstrnrec,
- pstrnarb,
- pstrnect,
- pstrntyp,
+  pstrnscd,
+  pstrndsc,
+  pstrnlds,
+  pstrnaft,
+  pstrnaf2,
+  pstrnaf3,
+  pstrndrc,
+  pstrnrec,
+  pstrnarb,
   //psvchpar
   // psvchcde,
   psvchdsc,

@@ -3,9 +3,8 @@
 module.exports = (sequelize, Sequelize) => {
     const pstrnscd = sequelize.define("pstrnscd", {
         pstrnscd: {
-          type: Sequelize.STRING(25),
-          allowNull: false,
-          // Transaction Code
+            type: Sequelize.STRING(10),
+            // Transaction Code
         },
         pstrndsc: {
             type: Sequelize.STRING(255),
@@ -24,7 +23,7 @@ module.exports = (sequelize, Sequelize) => {
         pstrnaf1: {
             type: Sequelize.STRING(10),
             allowNull: false,
-  
+
             // Affect Code 1 
         },
         // pstrnaf2: {
@@ -38,17 +37,17 @@ module.exports = (sequelize, Sequelize) => {
         pstrntyp: {
             type: Sequelize.STRING(10),
             allowNull: false,
-  
+
             // Transaction Type (GENCODE - TRNSTYPE)
         },
-        pstrnrec: {
+        pstrnrev: {
             type: Sequelize.STRING(10)
             // Transaction Reversal Code
         },
         // pstrnpsq: {
         //     type: Sequelize.INTEGER,
         //     // allowNull: false,
-  
+
         //     // Posting Sequence
         // },
         pstrnarb: {
@@ -59,7 +58,7 @@ module.exports = (sequelize, Sequelize) => {
         pstrnect: {
             type: Sequelize.STRING(1),
             defaultValue:'Y',
-  
+
             // Error Correction TC (GENCODE - YESORNO)
         },
         crtuser: {
@@ -67,21 +66,20 @@ module.exports = (sequelize, Sequelize) => {
             // Creation User
         },
         mntuser: {
-          type: Sequelize.STRING(255),
-          // Last Maint User
-        },
-      },
-      { freezeTableName: true },
-      {
-        indexes: [
-          {
-            unique: true,
-            fields: ["pstrnscd"],
-          },
-        ],
-      }
-    );
-  
+            type: Sequelize.STRING(255)
+            // Maintenance User
+        }
+    }, { freezeTableName: true },
+        {
+            indexes: [
+                {
+                    unique: true,
+                    fields: [
+                        'pstrnscd'
+                    ]
+                }
+            ]
+        });
+
     return pstrnscd;
-  };
-  
+};

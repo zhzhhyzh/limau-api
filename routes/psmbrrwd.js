@@ -35,9 +35,4 @@ router.post("/notify_pending", authenticateRoute, psmbrrwd.notify_pending);
 // @access  Private
 // router.post("/misc_messages", authenticateRoute, psmbrrwd.misc_messages);
 
-// @route   GET api/psrwdacn/available_credits
-// @desc    Member Available Credits
-// @access  Private
-router.get("/available_credits", authenticateRoute, psmbrrwd.available_credits);
-
 module.exports = router;

@@ -47,8 +47,6 @@ exports.summary = async (req, res) => {
 
         let earned = 0;
         let unearned = 0;
-        let cashable = 0;
-        let non_cashable = 0;
         for (var i = 0; i < grouped_balance.length; i++) {
             let bal = grouped_balance[i];
 
@@ -59,12 +57,6 @@ exports.summary = async (req, res) => {
                 type: bal.account_type,
                 description: bal.description
             });
-
-            if (bal.cashable == 'Y') {
-                cashable = parseFloat(cashable) + parseFloat(bal.earned);
-            } else {
-                non_cashable = parseFloat(non_cashable) + parseFloat(bal.earned);
-            }
         }
         let total = earned + unearned;
 
@@ -129,16 +121,12 @@ exports.summary = async (req, res) => {
         total = total > 0 && !_.isNaN(total) ? await common.formatDecimal(total) : "0.00";
         earned = earned > 0 && !_.isNaN(earned) ? await common.formatDecimal(earned) : "0.00";
         unearned = unearned > 0 && !_.isNaN(unearned) ? await common.formatDecimal(unearned) : "0.00";
-        cashable = cashable > 0 && !_.isNaN(cashable) ? await common.formatDecimal(cashable) : "0.00";
-        non_cashable = non_cashable > 0 && !_.isNaN(non_cashable) ? await common.formatDecimal(non_cashable) : "0.00";
-        
+
         return returnSuccess(200, {
             total,
             earned,
             unearned,
             credits,
-            cashable,
-            non_cashable,
             recent: formatted
         }, res);
     } else {
@@ -185,16 +173,7 @@ exports.list_transaction = async (req, res) => {
     });
     if (!reward_member) return returnSuccess(200, { total: 0, data: [] }, res);
 
-    let transactions = "";
-    let cashable_total = 0;
-    let non_cashable_total = 0;
-    if (account_type != 'C' && account_type != 'N') transactions = await recent_transaction(reward_member.psrwmuid, req.user.psmbrpid, account_type, limit, from);
-    else {
-        let resp = await recent_transaction(reward_member.psrwmuid, req.user.psmbrpid, account_type, limit, from);
-        transactions = resp.transaction;
-        cashable_total = resp.cashable_total;
-        non_cashable_total = resp.non_cashable_total;
-    }
+    let transactions = await recent_transaction(reward_member.psrwmuid, req.user.psmbrpid, account_type, limit, from, true);
 
     let newRows = [];
     for (var i = 0; i < transactions.length; i++) {
@@ -253,7 +232,7 @@ exports.list_transaction = async (req, res) => {
         });
     }
 
-    return returnSuccess(200, { total: newRows.length, data: newRows, extra: { cashable_total, non_cashable_total } }, res);
+    return returnSuccess(200, { total: newRows.length, data: newRows }, res);
 
     // let count = 3;
     // if (count > 0) return returnSuccess(200, {
@@ -294,8 +273,6 @@ exports.earned_credits = async (req, res) => {
     if (!req.query.page) from = 0;
     else from = parseInt(req.query.page) * parseInt(limit);
 
-    let type = req.query.type ? req.query.type : "C";
-
     let reward_member = await psrwdmbr.findOne({
         where: {
             psrwluid: req.user.psmbruid
@@ -309,7 +286,7 @@ exports.earned_credits = async (req, res) => {
         }, raw: true, attributes: ['psmbrpln']
     });
 
-    let transactions = await recent_transaction(reward_member.psrwmuid, req.user.psmbrpid, "A", limit, from, type == 'C' ? true : false);
+    let transactions = await recent_transaction(reward_member.psrwmuid, req.user.psmbrpid, "A", limit, from, true);
 
     let newRows = [];
     for (var i = 0; i < transactions.length; i++) {
@@ -433,7 +410,7 @@ exports.pending_credits = async (req, res) => {
             } else obj.notify = true;
         } else obj.notify = false;
 
-        // obj.createdAt = await common.formatDate(obj.createdAt, '/');
+        obj.createdAt = await common.formatDate(obj.createdAt, '/');
         newRows.push(obj);
     }
 
@@ -467,7 +444,7 @@ exports.notify_pending = async (req, res) => {
         let strangers = receivers.not_found;
         let members_with_lang = receivers.members_lang;
         let toSend = await common.formatPushRecvContent(members_with_lang, template);
-        await common.osSendPush(toSend, strangers, template.psnotcde, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
+        await common.osSendPush(toSend, strangers, template.psnotcat, template.psmsptyp == 'ACTION' ? true : false, "SYS", "", "", template.psmsptyp, template.psmspstp, template.pskeybdy, template.psnotcat).catch(err => {
             console.log("Send Push Notification Error: ", err.response && err.response.data ? err.response.data : err.response);
         });
 
@@ -475,52 +452,9 @@ exports.notify_pending = async (req, res) => {
     }
 }
 
-exports.available_credits = async (req, res) => {
-    let rewards_member = await psrwdmbr.findOne({
-        where: {
-            psrwluid: req.user.psmbruid
-        }, raw: true
-    });
-
-    if (rewards_member) {
-        let credits = [];
-        let balance = await rewards_common.balance_inquiry_by_acc(rewards_member.psrwmuid);
-        let account_types = await rewards_common.get_account_types();
-
-        let grouped_balance = [];
-        for (var i = 0; i < account_types.length; i++) {
-            let type_balance = await rewards_common.balance_grouping_by_type(balance, account_types[i]);
-            grouped_balance.push(type_balance);
-        }
-
-        let earned = 0;
-        let raw_credits = 0;
-        for (var i = 0; i < grouped_balance.length; i++) {
-            let bal = grouped_balance[i];
-
-            earned = parseFloat(earned) + parseFloat(bal.earned);
-        }
-        raw_credits = earned;
-        earned = earned > 0 && !_.isNaN(earned) ? await common.formatDecimal(earned) : "0.00";
-
-        return returnSuccess(200, {
-            available_credits: earned,
-            raw_credits
-        }, res);
-    } else {
-        return returnSuccess(200, {
-            available_credits: "0.00",
-            raw_credits: 0
-        }, res);
-    }
-}
-
 function recent_transaction(reward_member, i2go_member, type, limit, from, earning_ind) { // Both Member should be Same Person's Reward Member & I2Go Member
     return new Promise(async (resolve, reject) => {
         let account_number = [];
-        let cashable_total = 0;
-        let non_cashable_total = 0;
-        let policies = [];
 
         if (type == 'FC') {
             // Get FC Accounts
@@ -544,7 +478,6 @@ function recent_transaction(reward_member, i2go_member, type, limit, from, earni
 
             for (var i = 0; i < policy.length; i++) {
                 let pol = policy[i];
-                policies.push(pol.psrwpoid);
 
                 let acc_option = {
                     psrwpoid: pol.psrwpoid,
@@ -554,14 +487,6 @@ function recent_transaction(reward_member, i2go_member, type, limit, from, earni
                     acc_option.psrwaprd = {
                         [Op.ne]: "FC"
                     }
-                } else if (type == 'C') {
-                    // Cashable
-                    let product_type = await rewards_common.get_product_by_type(true);
-                    acc_option.psrwaprd = product_type;
-                } else if (type == 'N') {
-                    // Non-Cashable
-                    let product_type = await rewards_common.get_product_by_type(false);
-                    acc_option.psrwaprd = product_type;
                 } else {
                     acc_option.psrwaprd = type;
                 }
@@ -572,14 +497,12 @@ function recent_transaction(reward_member, i2go_member, type, limit, from, earni
 
                 for (var j = 0; j < account.length; j++) {
                     let acc = account[j];
-                    account_number.push(acc.psrwaccn);
 
-                    // if (type == 'C') cashable_total = cashable_total + parseFloat(acc.psrwacbl);
-                    // else if (type == 'N') non_cashable_total = non_cashable_total + parseFloat(acc.psrwacbl);
+                    account_number.push(acc.psrwaccn);
                 }
             }
 
-            if (type == "A" || type == 'N') {
+            if (type == "A") {
                 // Get FC Accounts
                 let fc_account = await psrwdacn.findOne({
                     where: {
@@ -587,10 +510,7 @@ function recent_transaction(reward_member, i2go_member, type, limit, from, earni
                         psrwaprd: "FC"
                     }, raw: true
                 });
-                if (fc_account) {
-                    account_number.push(fc_account.psrwaccn);
-                    // non_cashable_total = non_cashable_total + parseFloat(acc.psrwacbl);
-                }
+                if (fc_account) account_number.push(fc_account.psrwaccn);
             }
         }
 
@@ -615,54 +535,12 @@ function recent_transaction(reward_member, i2go_member, type, limit, from, earni
 
         // Get Transactions
         let transaction = await psrwdtrx.findAll({
-            where: trx_option, raw: true, order: [['pstrxdat', 'DESC'], ['id', 'desc']],
+            where: trx_option, raw: true, order: [['pstrxdat', 'DESC']],
             limit: parseInt(limit),
             offset: from,
         });
 
-        if (type != 'C' && type != 'N')
-            return resolve(transaction);
-        else {
-            // Get Cashable Balance
-            let product_type = await rewards_common.get_product_by_type(true);
-            let accounts = await psrwdacn.findAll({
-                where: {
-                    psrwpoid: policies,
-                    psrwaprd: product_type
-                }, raw: true, attributes: ['psrwacbl']
-            })
-            for (var i = 0; i < accounts.length; i++) {
-                let acc = accounts[i];
-                cashable_total = parseFloat(cashable_total) + parseFloat(acc.psrwacbl);
-            }
-            cashable_total = await common.formatDecimal(parseFloat(cashable_total));
-
-            // Get NonCashable Balance
-            product_type = await rewards_common.get_product_by_type(false);
-            accounts = await psrwdacn.findAll({
-                where: {
-                    psrwpoid: policies,
-                    psrwaprd: product_type
-                }, raw: true, attributes: ['psrwacbl']
-            })
-            for (var i = 0; i < accounts.length; i++) {
-                let acc = accounts[i];
-                non_cashable_total = parseFloat(non_cashable_total) + parseFloat(acc.psrwacbl);
-            }
-
-            // Get Friend Balance (Non Cashable)
-            let fc_account = await psrwdacn.findOne({
-                where: {
-                    psrwmuid: reward_member,
-                    psrwaprd: "FC"
-                }, raw: true
-            });
-            non_cashable_total = parseFloat(non_cashable_total) + parseFloat(fc_account.psrwacbl);
-            non_cashable_total = await common.formatDecimal(parseFloat(non_cashable_total));
-
-            // acc_option.psrwaprd = product_type;
-            return resolve({ transaction, cashable_total, non_cashable_total });
-        }
+        return resolve(transaction);
     })
 }
 

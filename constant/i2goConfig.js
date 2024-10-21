@@ -190,7 +190,7 @@ const i2go_driver_del = {
 
 const i2go_bank_list = {
     type: "GET",
-    url: "/api/v3/business-partner-service/bank-accounts/?businessPartnerId={{partnerID}}"
+    url: "/api/v3/business-partner-service/bank-accounts/?businessPartner={{partnerID}}"
 }
 
 const i2go_bank_detail = {
@@ -315,22 +315,12 @@ const i2go_attachment_add = {
 
 const i2go_payment_history = {
     type: "GET",
-    url: "/api/v1/billing-service/app/payments?policies={{policy_number}}"
-}
-
-const i2go_payment_history_byUser = {
-    type: "GET",
-    url: "/api/v1/billing-service/app/payments?user={{user}}"
+    url: "/api/v1/billing-service/app/payments?user={{user}}&policies={{policy_number}}"
 }
 
 const i2go_upcoming_payment = {
     type: "GET",
-    url: "/api/v1/billing-service/app/upcoming-payments?policies={{policy_number}}"
-}
-
-const i2go_upcoming_payment_byUser = {
-    type: "GET",
-    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}"
+    url: "/api/v1/billing-service/app/upcoming-payments?user={{user}}&policies={{policy_number}}"
 }
 
 const i2go_policy_cancellation = {
@@ -497,9 +487,7 @@ module.exports = {
     i2go_update_risk,
     i2go_attachment_add,
     i2go_payment_history,
-    i2go_payment_history_byUser,
     i2go_upcoming_payment,
-    i2go_upcoming_payment_byUser,
     i2go_bank_name,
     i2go_policy_cancellation,
     i2go_claim_type

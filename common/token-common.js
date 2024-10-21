@@ -161,7 +161,7 @@ function renewDamoovToken(member) {
               console.log("Update Token Error", err)
               return reject(err);
             });
-        } else if (response && response.Status === 400) await loginDamoov(member);
+        }
       }).catch(err => {
         console.log("Error Telematic", err);
         return reject(err);
