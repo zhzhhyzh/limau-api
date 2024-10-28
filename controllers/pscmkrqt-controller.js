@@ -26,6 +26,7 @@ const rewards_common = require("../common/rewards-common");
 
 // Input Validation
 // const validatePsrwdtrxInput = require("../validation/psrwdtrx-validation");
+const validateApproveInput = require("../validation/pscmkrqt-validation-approve");
 
 exports.list = async (req, res) => {
   let limit = 10;
@@ -315,6 +316,9 @@ exports.findOne = async (req, res) => {
 };
 
 exports.approve = async (req, res) => {
+  const { errors, isValid } = validateApproveInput(req.body, "A");
+  if (!isValid) return returnError(req, 400, errors, res);
+
   await pscmkrqt
     .findOne({
       where: {

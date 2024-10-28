@@ -249,7 +249,13 @@ async function sendScheduledNotification(scheduleObj) {
 
         // Format Receivers
         console.log("Begin Recipients validation...");
-        let receiverArray = scheduleObj.psnotrcv.split(";");
+        let receiverArray = [];
+        if (scheduleObj.psnotcde == "WTH001") {
+            receiverArray = await retrieveMember();
+        } else if (scheduleObj.psnotrcv !== "") {
+            receiverArray = scheduleObj.psnotrcv.split(";");
+        }
+        
         let receivers = {};
         let policyRecipient = [];
         let quotationRecipient = [];
@@ -1438,6 +1444,30 @@ function createOrUpdateLogHeader(dataObj, action) {
                 }
             });
         }
+    });
+}
+
+function retrieveMember() {
+    return new Promise(async (resolve, reject) => {
+        //Get recipients
+        let recipientsArr = [];
+        let member = await psmbrprf.findAll({
+            where: {
+                [Op.or]: [
+                    { psmbrlkl: { [Op.ne]: '' } },
+                    { psmbrltn: { [Op.ne]: '' } },
+                ]
+            }, raw: true
+        });
+
+        if (member) {
+            for (var i = 0; i < member.length; i++) {
+                let memberObj = member[i];
+                recipientsArr.push(memberObj.psmbreml);
+            }
+        }
+
+        return resolve(recipientsArr);
     });
 }
 

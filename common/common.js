@@ -3396,12 +3396,12 @@ async function osSendPush(
                   psnotttl: recv.title,
                   psnotbdy: recv.content,
                   psnottyp: recv.type,
-                  psnotexd:
-                    recv.type == "ACTION" &&
-                      recv.payload &&
-                      !_.isEmpty(recv.payload)
-                      ? JSON.stringify(recv.payload)
-                      : "",
+                  // psnotexd:
+                  //   recv.type == "ACTION" &&
+                  //     recv.payload &&
+                  //     !_.isEmpty(recv.payload)
+                  //     ? JSON.stringify(recv.payload)
+                  //     : "",
                   psnotann: template_code,
                   psnotstp: recv.type == "ACTION" ? pushNotSubType : "",
                   psnotedm: recv.type == "ACTION" ? recv.payload.body : {},
